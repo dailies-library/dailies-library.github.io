@@ -6654,7 +6654,7 @@ function openMenu(id, anchor, at = null) {
     ${isSite(r) ? '<button type="button" role="menuitem" data-act="details">Details and notes</button>' : ''}
     ${isSite(r) && S.canWrite ? `<button type="button" role="menuitem" data-act="sitearch">${isArch(r) ? 'Unarchive' : 'Archive'}</button>` : ''}
     <button type="button" role="menuitem" data-act="similar">Find similar</button>
-    ${CONSTELLATION ? '<button type="button" role="menuitem" data-act="web">See connections</button>' : ''}
+    ${cstHere() ? '<button type="button" role="menuitem" data-act="web">See connections</button>' : ''}
     ${r.url ? `<a role="menuitem" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" data-act="open">Open on ${esc(info(r.source).label === 'Web' ? r.domain || 'the web' : info(r.source).label)} ↗</a>
     <button type="button" role="menuitem" data-act="copy">Copy link</button>` : ''}
     ${r.image ? '<button type="button" role="menuitem" data-act="copyimg">Copy image</button>' : ''}
@@ -12168,7 +12168,7 @@ const cstH = r => r.image ? Math.min(1.78, Math.max(.56, ratio(r))) : 1.15 // a 
 
 // id: open with that reference in the middle and its threads lit (from the big view or a card's menu); otherwise the whole map
 function cstOpen(id) {
-  if (!S.refs.length) return
+  if (!S.refs.length || !cstHere()) return
   const el = $('#cst')
   CST.on = S.cstOn = true
   CST.colors = cstColors()
@@ -12778,7 +12778,15 @@ $('#cst-fit').onclick = () => { cstUnfocus(); CST.glide = null; const s = cstSpr
 // THE SWITCH. Rohit, 25 Oct: the 3D version was "too much" for the first draft; 30 Nov: back, as this flat map.
 // false = no Constellation button and no "See connections", so none of the code above ever runs.
 const CONSTELLATION = true
-$('#gb-cst').hidden = !CONSTELLATION
+// Laptops and desktops only (Rohit, 30 Nov: "you don't have to do it on mobile, it's okay if it's just on the web"): a wide
+// screen with a mouse or trackpad. On phones and tablets its buttons don't show, so it never opens there.
+const CST_WIDE = matchMedia('(min-width: 900px) and (hover: hover) and (pointer: fine)')
+const cstHere = () => CONSTELLATION && CST_WIDE.matches
+$('#gb-cst').hidden = !cstHere()
+CST_WIDE.addEventListener('change', () => { // (a window dragged narrower or wider: the buttons follow, the open big view's too)
+  $('#gb-cst').hidden = !cstHere()
+  if (S.detail && !$('#detail').hidden && byId(S.detail)) fillLooks(byId(S.detail))
+})
 $('#gb-cst').onclick = () => cstOpen()
 function fillLooks(r) {
   fillPalette(r)
@@ -12800,8 +12808,8 @@ function fillLooks(r) {
     $('#d-keys').innerHTML = seen.map(k => `<button type="button" class="kchip" data-k="${esc(k)}">${esc(k)}</button>`).join('')
   }
   const sims = S.refs.filter(x => x.id !== r.id && x.image).map(x => [x, similarity(r, x)]).filter(x => x[1] > .12).sort((a, b) => b[1] - a[1]).slice(0, 6)
-  $('#d-sim-wrap').hidden = !sims.length && !CONSTELLATION // (with the map on, the row stays for "See connections", even with no pictures alike)
-  $('#d-sim-web').hidden = !CONSTELLATION
+  $('#d-sim-wrap').hidden = !sims.length && !cstHere() // (with the map on, the row stays for "See connections", even with no pictures alike)
+  $('#d-sim-web').hidden = !cstHere()
   $('#d-sim-all').hidden = !sims.length
   $('#d-sim').innerHTML = !sims.length ? '<p class="sim-none">No pictures look like this one yet.</p>' : sims.map(([x]) => `<button type="button" data-id="${esc(x.id)}" title="${esc(titleOf(x).slice(0, 80))}"><img alt="" loading="lazy" src="${esc(wallSrc(x))}"${focusAttr(x)}></button>`).join('')
 }
