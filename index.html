@@ -2810,6 +2810,53 @@ body { letter-spacing: -.005em; }
 /* text from outside (imported files, other sites) can't flip the words after it or run off the edge: each piece is isolated, long ones wrap */
 #d-title, #d-orig, #d-src span, .kchip, .tchip, .card .info, .card .vlabel, .tab .tn, .cst-tx b, .wt b { unicode-bidi: isolate; overflow-wrap: anywhere; }
 .kchip, .tchip { max-width: 100%; }
+/* ======== the warm look (30 Nov, after gsap.com, picked by Rohit: warm colours, curly-brace labels, sticker chips) ========
+   Layout untouched: only colour, a typographic detail on section names, and a few small "sticker" moments where no pictures are.
+   Delete this one file to go back to the look before. */
+
+/* 1 · warm near-black and cream instead of pure black and white: softer on the eyes, pictures keep their own colours */
+:root {
+  --bg: #0e100f; --raised: #161816; --surface: #161816; --surface-2: #1c1e1c; --surface-3: #272a27;
+  --line: rgba(255, 252, 225, .07); --line-2: rgba(255, 252, 225, .14);
+  --text: #fffce1; --muted: #a9a691; --faint: #6f6d5f;
+  --ring: 0 0 0 .5px rgba(255, 252, 225, .16), 0 1px 1px rgba(0, 0, 0, .3), 0 2px 4px rgba(0, 0, 0, .3);
+  --veil: rgba(14, 16, 15, .8);
+  --poster-a: #191b19; --poster-b: #101211;
+  --sticker-pink: #fec5fb; --sticker-orange: #ff8709; --sticker-new: #ffb45e; --sticker-ink: #0e100f;
+  --sticker-shadow: 3px 3px 0 rgba(0, 0, 0, .6);
+}
+:root[data-theme="light"] {
+  --bg: #fffdf4; --raised: #ffffff; --surface: #ffffff; --surface-2: #f6f3e6; --surface-3: #ebe7d6;
+  --line: rgba(14, 16, 15, .07); --line-2: rgba(14, 16, 15, .13);
+  --text: #0e100f; --muted: #67634f; --faint: #a19d8b;
+  --veil: rgba(255, 253, 244, .82);
+  --poster-a: #efeadb; --poster-b: #f6f3e6;
+  --sticker-shadow: 3px 3px 0 rgba(14, 16, 15, .18);
+}
+
+/* 2 · curly-brace labels on section names: { Your Pinterest boards }, the { tag } page's kicker */
+#boards-h::before, .th-kicker:not(:empty)::before { content: '{'; margin-right: .28em; }
+#boards-h::after, .th-kicker:not(:empty)::after { content: '}'; margin-left: .28em; }
+#boards-h::before, #boards-h::after, .th-kicker:not(:empty)::before, .th-kicker:not(:empty)::after {
+  display: inline-block; font-weight: 200; font-size: 1.45em; line-height: 0; transform: translateY(.06em) scaleX(.82); opacity: .6; color: currentColor;
+}
+
+/* 3 · sticker chips, only where no pictures are: a little tilted, a hard shadow, popping in once */
+/* "new" is one warm colour everywhere: the New chip and the NEW badge on cards */
+.card.isnew .frame::after { background: var(--sticker-new); color: var(--sticker-ink); }
+/* the New tab is a normal tab like its neighbours (a tilted sticker in the tab row looked off, Rohit 30 Nov): only its dot and
+   count carry the warm "new" colour, matching the cards' badges */
+.tab.newtab i { background: var(--sticker-new); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sticker-new) 22%, transparent); }
+.tab.newtab .n { color: var(--sticker-new); }
+.tab.newtab[aria-pressed="true"] .n { color: color-mix(in srgb, var(--bg) 55%, transparent); }
+:root[data-theme="light"] .tab.newtab .n { color: #b86a12; } /* (amber text needs to be deeper on cream to read) */
+/* the empty library only (never an error, a loading line or "No matches"): its first words as a pink sticker */
+#empty.fresh h2 { display: inline-block; padding: 6px 14px 7px; border-radius: 8px; background: var(--sticker-pink); color: var(--sticker-ink); rotate: -2deg; box-shadow: var(--sticker-shadow); }
+#empty.fresh.working h2 { background: var(--sticker-orange); }
+#empty.fresh h2.pop { animation: sticker .55s var(--ease-out, cubic-bezier(.23, 1, .32, 1)) backwards; }
+.wl-kick { display: inline-flex; align-items: center; padding: 3px 11px 4px; border-radius: 7px; background: var(--sticker-orange); color: var(--sticker-ink) !important; rotate: -3deg; box-shadow: var(--sticker-shadow); animation: sticker .55s .12s var(--ease-out, cubic-bezier(.23, 1, .32, 1)) backwards; }
+@keyframes sticker { from { opacity: 0; scale: .7; rotate: -12deg; } }
+@media (prefers-reduced-motion: reduce) { #empty.fresh h2.pop, .wl-kick { animation: none; } }
 </style>
 
 <header class="top">
@@ -14034,10 +14081,10 @@ function applyBg(hex, save = true) {
   if (hex) {
     const light = luminance(hex) > .18
     root.style.setProperty('--backdrop', hex)
-    root.style.setProperty('--on-backdrop', light ? '#191917' : '#edece7')
+    root.style.setProperty('--on-backdrop', light ? '#0e100f' : '#fffce1') // (the warm ink and cream, 30 Nov)
     root.style.setProperty('--on-backdrop-muted', light ? 'rgba(25, 25, 23, .62)' : 'rgba(237, 236, 231, .62)')
     root.style.setProperty('--on-backdrop-faint', light ? 'rgba(25, 25, 23, .42)' : 'rgba(237, 236, 231, .42)')
-    world.style.setProperty('--text', light ? '#191917' : '#edece7') // canvas text and ink
+    world.style.setProperty('--text', light ? '#0e100f' : '#fffce1') // canvas text and ink
   } else {
     for (const v of ['--backdrop', '--on-backdrop', '--on-backdrop-muted', '--on-backdrop-faint']) root.style.removeProperty(v)
     world.style.removeProperty('--text')
