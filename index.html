@@ -5660,20 +5660,20 @@ function maybeFirstSync() {
 }
 
 // ------------------------------------------------------------------ filtering + render
-function matches(r, { source = S.source, board = S.board, via = S.via, kind = S.kind, type = S.type, tag = S.tag, fmt = S.fmt, motion = S.motion, creator = S.creator, terms, keepSites = false } = {}) {
+function matches(r, { source = S.source, board = S.board, via = S.via, kind = S.kind, type = S.type, tag = S.tag, fmt = S.fmt, motion = S.motion, creator = S.creator, terms, keepSites = false, wall = true } = {}) {
   if (source !== 'all' && tabOf(r) !== source) return false
-  if (source === 'all' && !keepSites && allHides(r, terms, via)) return false
+  if (source === 'all' && !keepSites && (wall ? allHides(r, terms, via) : (isSite(r) || r.kind === 'note') && !(terms && terms.length) && !via)) return false // (the drawer: notes and sites only when searched for, whatever the wall is set to)
   if (via === 'stills' ? !isStillTab(r) : via === 'notes' ? r.kind !== 'note' : via && r.via !== via) return false
   if (board && !inBoard(r, board)) return false
   if (kind && r.kind !== kind) return false
   if (type && typeOf(r) !== type) return false
-  if (S.newOnly && !isNew(r)) return false
-  if (S.unsorted && ((r.tags || []).length || r.kind === 'note')) return false
+  if (wall && S.newOnly && !isNew(r)) return false // (wall: false = the wall's own switches don't apply, as in the canvas's library drawer)
+  if (wall && S.unsorted && ((r.tags || []).length || r.kind === 'note')) return false
   if (tag && !(r.tags || []).includes(tag)) return false
   if (fmt && !(r.ai && r.ai.f === fmt)) return false
   if (motion && !motionOf(r).includes(motion)) return false
   if (creator && creatorKey(r) !== creator) return false
-  if (S.color && !colorsOf(r).has(S.color)) return false
+  if (wall && S.color && !colorsOf(r).has(S.color)) return false
   return !(terms && terms.length) || termsMatch(r, terms)
 }
 function termsMatch(r, terms) {
@@ -6363,7 +6363,7 @@ sizeForScreen()
 addEventListener('resize', sizeForScreen)
 addEventListener('focus', sizeForScreen)
 let qTimer
-$('#q').addEventListener('input', e => { clearTimeout(qTimer); qTimer = setTimeout(() => { S.q = e.target.value; S.smart = null; render(); renderSearchPanel() }, 120) })
+$('#q').addEventListener('input', e => { clearTimeout(qTimer); qTimer = setTimeout(() => { S.q = e.target.value; S.smart = null; render(); renderSearchPanel() }, S.refs.length > 1500 && mqPhone.matches ? 260 : 120) }) // (a phone with a huge library waits for a real pause in typing)
 $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (webOn()) startWebSearch(W.scope, $('#q').value); else smartSearch($('#q').value.trim()) } if (e.key === 'Escape') { clearTimeout(qTimer); if (!webOn() && ($('#q').value || S.q || S.smart)) { $('#q').value = ''; S.q = ''; S.smart = null; render() } $('#spanel').hidden = true; $('#q').blur() } }) // (Esc: the search goes, results and all)
 $('#q').addEventListener('focus', () => { renderSearchPanel(); $('#spanel').hidden = false })
 document.addEventListener('mousedown', e => { if (!$('#spanel').hidden && !e.target.closest('.searchwrap')) $('#spanel').hidden = true })
@@ -6386,6 +6386,15 @@ function wallMore() {
   clearTimeout(wallMoreTimer)
   if (on) wallMoreTimer = setTimeout(wallMore, 1000)
 }
+const WALL_ALL = 400, WALL_STEP = 300
+// near the bottom of a big wall: the next cards join (the columns keep what's there; new cards go below)
+addEventListener('scroll', () => {
+  if (!S.loaded || S.filtered.length <= WALL_ALL || (S.drawN || 0) >= S.filtered.length) return
+  if (document.body.classList.contains('projects-mode') || document.body.classList.contains('sites-mode') || document.body.classList.contains('web-mode') || stack.length) return // (only the library wall grows)
+  if (scrollY + innerHeight < document.documentElement.scrollHeight - 1600) return
+  S.drawN = Math.min(S.filtered.length, (S.drawN || WALL_STEP) + WALL_STEP)
+  layout()
+}, { passive: true })
 // masonry: each card goes into the currently shortest column
 const cache = new Map()
 const LOADED = new Set() // picture addresses that have already been shown, so a rebuilt card doesn't fade them in a second time
@@ -6409,7 +6418,16 @@ function layout() {
   // plan which card goes in which column first, without touching the page, so cards that stay put are never detached
   const plan = Array.from({ length: n }, () => [])
   const heights = new Array(n).fill(0)
-  for (const r of S.filtered) {
+  // A big library draws the first 300 cards and adds more as you scroll down (a 3,000-card wall rebuilt on every typed
+  // letter froze a phone for a second, 30 Nov). 400 or fewer: everything at once, exactly as before.
+  if (changed || !S.drawN) S.drawN = WALL_STEP
+  let shown = S.filtered
+  if (S.filtered.length > WALL_ALL) { // (this visit's new saves always show, even past the first cards drawn: they're at the end of the order)
+    shown = S.filtered.slice(0, S.drawN)
+    const fresh = new Set(S.arrived || []), have = new Set(shown.map(r => r.id))
+    if (fresh.size) shown = shown.concat(S.filtered.filter(r => fresh.has(r.id) && !have.has(r.id)))
+  }
+  for (const r of shown) {
     const i = heights.indexOf(Math.min(...heights))
     plan[i].push(cardFor(r))
     heights[i] += estimate(r) + gap
@@ -10907,14 +10925,24 @@ $('#cv-redo').onclick = () => redoCv()
 
 // ---- writing, with undo
 function pushUndo(ops) { CV.undo.push(ops); if (CV.undo.length > 150) CV.undo.shift(); CV.redo = [] }
+// Undo and Redo in one tab never write over a change made since in another tab or on another device: a card someone else moved,
+// retyped or deleted meanwhile is left as they have it (the rest of the step still goes), and a note says so
+// (a card in a column gets its x/y/w/h from the column, saved a moment later by itself: those never count as someone else's change)
+const LAYOUT_KEYS = new Set(['x', 'y', 'w', 'h'])
+const sameAs = (cur, want) => cur && Object.keys(want || {}).every(k => ((cur.col || (want && want.col)) && LAYOUT_KEYS.has(k)) || JSON.stringify(cur[k] ?? null) === JSON.stringify(want[k] ?? null))
 function runOps(ops, dir) {
+  let kept = 0
   for (const op of (dir === 'undo' ? [...ops].reverse() : ops)) {
+    const cur = CV.items.get(op.id)
+    if (op.op === 'update' && !sameAs(cur, dir === 'undo' ? op.after : op.before)) { kept++; continue } // (changed elsewhere since, or gone)
+    if (op.op === 'create' && dir === 'undo' && cur && !sameAs(cur, { col: op.data.col, x: op.data.x, y: op.data.y, text: op.data.text, title: op.data.title })) { kept++; continue } // (added here, then edited elsewhere: keep it)
     const ref = itemsRef().doc(op.id)
     const p = op.op === 'create' ? (dir === 'undo' ? ref.delete() : ref.set(op.data))
       : op.op === 'delete' ? (dir === 'undo' ? ref.set(op.data) : ref.delete())
       : ref.update(clean(dir === 'undo' ? op.before : op.after))
     p.catch(e => toast('Couldn’t change the canvas: ' + e.message))
   }
+  if (kept) toast(kept === 1 ? 'One card was changed in another tab since, so it was left as it is' : `${kept} cards were changed in another tab since, so they were left as they are`)
 }
 function undoCv() {
   if (CV.editing) { const n = CV.undo.length, fresh = CV.editFresh; finishEdit(); if (fresh && CV.undo.length < n) return } // (an empty new text box just went away: that was the undo)
@@ -11042,8 +11070,10 @@ function finishEdit() {
     if (CV.editFresh) CV.undo.pop()
     else pushUndo([{ op: 'delete', id, data: it }])
   } else if (text !== (it.text || '')) {
+    const was = it.text || ''
+    it.text = text // (the card's own copy first, so an Undo pressed right now sees what this step wrote)
     if (CV.editFresh) { CV.undo.pop(); itemsRef().doc(id).update({ text }); pushUndo([{ op: 'create', id, data: { ...it, text } }]) }
-    else updateItem(id, { text: it.text || '' }, { text })
+    else updateItem(id, { text: was }, { text })
   }
   el.dataset.sig = ''
   drawItem(id)
@@ -11676,12 +11706,12 @@ const CVLIB_KEY = 'dailies:cvlib'
 function libList() {
   const q = searchTerms($('#cv-lib-q').value)
   const st = LIB.tag === '~stills'
-  return S.refs.filter(r => matches(r, { source: 'all', board: null, via: st ? 'stills' : null, kind: null, type: null, fmt: null, tag: st ? null : LIB.tag, terms: q }))
+  return S.refs.filter(r => matches(r, { source: 'all', board: null, via: st ? 'stills' : null, kind: null, type: null, fmt: null, motion: null, creator: null, wall: false, tag: st ? null : LIB.tag, terms: q })) // (the drawer is the whole library: whatever the wall is filtered to doesn't carry over)
 }
 function renderLib() {
   const all = libList(), list = all.slice(0, 300)
   const q = $('#cv-lib-q').value.trim()
-  const total = q ? S.refs.length : S.refs.filter(r => matches(r, { source: 'all', board: null, via: null, kind: null, type: null, fmt: null, tag: null, terms: [] })).length // (what the drawer can show: notes and websites only come up when you search for them)
+  const total = q ? S.refs.length : S.refs.filter(r => matches(r, { source: 'all', board: null, via: null, kind: null, type: null, fmt: null, motion: null, creator: null, wall: false, tag: null, terms: [] })).length // (what the drawer can show: notes and websites only come up when you search for them)
   $('#cv-lib-count').textContent = all.length === total ? String(all.length) : `${all.length} of ${total}`
   const sig = list.map(r => r.id + (r.image || '')).join() + '|' + [...LIB.sel].join() + '|' + LIB.tag + '|' + S.refs.length
   if (sig === LIB.sig && $('#cv-lib').firstChild) { renderLibFoot(all); return } // nothing that shows has changed: keep the pictures as they are
@@ -12206,7 +12236,8 @@ $('#cv-title').onclick = e => {
   m.innerHTML = CV.list.filter(c => isTopCv(c) || c.id === CV.id).map(c => `<button type="button" role="menuitem" data-cv="${esc(c.id)}">${c.id === CV.id ? '✓ ' : ''}${isTopCv(c) ? '' : '↳ '}${esc(c.name)}</button>`).join('') +
     (S.canWrite ? `<button type="button" role="menuitem" data-cvact="new">New canvas</button>
       <button type="button" role="menuitem" data-cvact="rename">Rename this canvas</button>
-      <button type="button" role="menuitem" class="danger" data-cvact="delete">Delete this canvas</button>` : '')
+      <button type="button" role="menuitem" class="danger" data-cvact="delete">Delete this canvas</button>` : '') +
+    (S.downloads && CV.items.size ? `<button type="button" role="menuitem" data-cvact="png">Export board as PNG</button><button type="button" role="menuitem" data-cvact="pdf">Export board as PDF</button>` : '')
   m.hidden = false
   const a = $('#cv-title').getBoundingClientRect()
   placeAt(m, a.left, a.bottom + 6)
@@ -12217,6 +12248,7 @@ $('#cvmenu').addEventListener('click', async e => {
   const act = e.target.closest('[data-cvact]')?.dataset.cvact
   if (act === 'new') { closeCvMenu(); await createCanvas(`Canvas ${CV.list.length + 1}`); openCanvasRename() }
   if (act === 'rename') { closeCvMenu(); openCanvasRename() }
+  if (act === 'png' || act === 'pdf') { closeCvMenu(); exportCanvas(act); return }
   if (act === 'delete') {
     closeCvMenu()
     const name = (CV.list.find(c => c.id === CV.id) || {}).name || 'this canvas'
@@ -13744,9 +13776,9 @@ function boardTitle() {
 }
 async function exportBoard(fmt, only) {
   if (!S.downloads) return
-  const refs = (only || S.filtered).filter(r => r.image).slice(0, 36)
+  const all = (only || S.filtered).filter(r => r.image), refs = all.slice(0, 60)
   if (!refs.length) { toast('Nothing with a picture to export'); return }
-  toast('Making your moodboard…')
+  toast(all.length > refs.length ? `Making your moodboard: the first ${refs.length} of ${all.length} (pick fewer for a board of just those)` : 'Making your moodboard…') // (it used to stop at 36 without saying)
   const imgs = await Promise.all(refs.map(r => new Promise(res => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = imgSrc(r.image) })))
   const W = 2400, M = 100, G = 30, CAP = 72, HEAD = 300, FOOT = 150
   const cols = refs.length > 16 ? 6 : refs.length > 8 ? 5 : refs.length > 3 ? 4 : 3
@@ -13793,6 +13825,96 @@ async function exportBoard(fmt, only) {
     const jpg = await new Promise(res => cv.toBlob(res, 'image/jpeg', .9))
     saveFile(name + '.pdf', await pdfFromJpeg(jpg, cv.width, cv.height))
   } else saveFile(name + '.png', await new Promise(res => cv.toBlob(res, 'image/png')))
+}
+// ---- a project's canvas as one picture, exactly as it's arranged: pictures, shots and their notes, text, to-dos, columns,
+// boards, arrows and marker lines, on the dark page with the board's name (PNG or a one-page PDF)
+// a shot's number in the storyboard order (left to right, top to bottom), as the board shows it
+function shotOrderNo(id) { try { const o = shotOrder(); const i = o.findIndex(x => x.id === id); return i >= 0 ? i + 1 : 0 } catch { return 0 } }
+async function exportCanvas(fmt) {
+  if (!S.downloads || !CV.id) return
+  const G = geomAll(), all = [...CV.items.entries()]
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity
+  const grow = (x, y, w = 0, h = 0) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + w); y1 = Math.max(y1, y + h) }
+  for (const [id, it] of all) {
+    if (it.type === 'stroke') { const p = it.points || [], ox = it.x || 0, oy = it.y || 0; for (let i = 0; i + 1 < p.length; i += 2) grow(p[i] + ox, p[i + 1] + oy) } // (a line's points are relative to it)
+    else if (it.type !== 'arrow' && G.get(id)) { const g = G.get(id); grow(g.x, g.y, g.w, g.h) }
+  }
+  if (!isFinite(x0)) { toast('Nothing on this board yet'); return }
+  toast('Making a picture of this board…')
+  const PAD = 80, HEAD = 150, FOOT = 110, bw = x1 - x0 + PAD * 2, bh = y1 - y0 + PAD * 2
+  let s = Math.min(2, 2400 / bw, 14000 / (bh + HEAD + FOOT)) // ~2400 px wide, never taller than 14,000 px
+  const area = bw * s * (bh + HEAD + FOOT) * s
+  if (area > 2.4e8) s *= Math.sqrt(2.4e8 / area) // (and never more pixels than a browser can make into a file)
+  const cv = Object.assign(document.createElement('canvas'), { width: Math.round(bw * s), height: Math.round((bh + HEAD + FOOT) * s) })
+  const g = cv.getContext('2d'), css = getComputedStyle(document.body)
+  const ink = (css.getPropertyValue('--text') || '#fffce1').trim() || '#fffce1', muted = (css.getPropertyValue('--muted') || '#a9a691').trim() || '#a9a691'
+  const sans = getComputedStyle(document.body).fontFamily || "'General Sans', -apple-system, sans-serif"
+  const v = (n, d) => (css.getPropertyValue(n) || '').trim() || d
+  const box = v('--surface-2', 'rgba(255,252,225,.06)'), box2 = v('--surface-3', 'rgba(255,252,225,.08)'), line = v('--faint', 'rgba(255,252,225,.55)')
+  const X = v => (v - x0 + PAD) * s, Y = v => (v - y0 + PAD + HEAD) * s
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h) }
+  const wrap = (t, w, max) => { const out = []; for (const para of String(t || '').split('\n')) { let line = ''; for (const word of para.split(/\s+/)) { const tt = line ? line + ' ' + word : word; if (g.measureText(tt).width > w && line) { out.push(line); line = word } else line = tt; if (out.length >= max) break } if (out.length < max) out.push(line); if (out.length >= max) break } return out.slice(0, max) }
+  const load = src => new Promise(res => { if (!src) return res(null); const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src })
+  const picOfItem = it => it.type === 'image' && it.image ? imgSrc(it.image) : it.type === 'shot' ? (it.image ? imgSrc(it.image) : (byId(it.refId) && byId(it.refId).image ? imgSrc(byId(it.refId).image) : null)) : it.type === 'ref' && byId(it.refId) && byId(it.refId).image ? imgSrc(byId(it.refId).image) : null
+  const pics = new Map(await Promise.all(all.map(async ([id, it]) => [id, await load(picOfItem(it))])))
+  const cover = (im, x, y, w, h) => { const k = Math.max(w / im.naturalWidth, h / im.naturalHeight), dw = im.naturalWidth * k, dh = im.naturalHeight * k; g.drawImage(im, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh) }
+  g.fillStyle = (css.getPropertyValue('--bg') || '#0e100f').trim() || '#0e100f'; g.fillRect(0, 0, cv.width, cv.height)
+  const name = (CV.list.find(c => c.id === CV.id) || {}).name || 'Board'
+  g.fillStyle = ink; g.font = `500 ${Math.round(56 * s)}px ${sans}`; g.fillText(name.slice(0, 80), PAD * s, 96 * s)
+  const order = all.filter(([, it]) => it.type !== 'stroke' && it.type !== 'arrow').sort((a, b) => (a[1].type === 'column' ? -1 : 0) - (b[1].type === 'column' ? -1 : 0) || (a[1].z || 0) - (b[1].z || 0))
+  for (const [id, it] of order) {
+    const gm = G.get(id); if (!gm) continue
+    const x = X(gm.x), y = Y(gm.y), w = gm.w * s, h = gm.h * s, im = pics.get(id)
+    g.save()
+    if (it.type === 'column' || it.type === 'board' || it.type === 'todo') {
+      rr(x, y, w, h, 16 * s); g.fillStyle = box; g.fill()
+      g.fillStyle = ink; g.font = `500 ${Math.round(17 * s)}px ${sans}`; g.fillText((it.title || (it.type === 'column' ? 'Column' : it.type === 'board' ? 'Board' : 'To do')).slice(0, 60), x + 16 * s, y + 30 * s)
+      if (it.type === 'todo') { g.font = `400 ${Math.round(15 * s)}px ${sans}`; (it.items || []).slice(0, 14).forEach((t, i) => { g.fillStyle = t.d ? muted : ink; g.fillText((t.d ? '✓ ' : '○ ') + String(t.t || '').slice(0, 70), x + 16 * s, y + (58 + i * 24) * s) }) }
+    } else if (it.type === 'text') {
+      const el = CV.els.get(id), cs = el && getComputedStyle(el), fs = (cs ? parseFloat(cs.fontSize) : 18) || 18
+      g.fillStyle = (cs && cs.color) || ink; g.font = `${(cs && cs.fontStyle) || 'normal'} ${(cs && cs.fontWeight) || 500} ${Math.round(fs * s)}px ${(cs && cs.fontFamily) || sans}` // (the text keeps its own font, serif or not)
+      wrap(it.text, Math.max(40, w), 40).forEach((ln, i) => g.fillText(ln, x, y + (fs * 1.05 + i * fs * 1.3) * s))
+    } else if (it.type === 'shot') {
+      const ar = (SHOT_AR && SHOT_AR[it.ar]) || .5625, hd = 26 * s, n = shotOrderNo(id)
+      g.fillStyle = muted; g.font = `500 ${Math.round(13 * s)}px ${sans}`; g.fillText(`${n ? 'Shot ' + n + ' · ' : ''}${it.ar || '16:9'} · ${(+it.dur || 3).toFixed(1)}s`, x, y + 17 * s)
+      const top = y + hd, ph = w * ar
+      rr(x, top, w, ph, 10 * s); g.clip(); g.fillStyle = box2; g.fillRect(x, top, w, ph); if (im) cover(im, x, top, w, ph); g.restore(); g.save()
+      g.fillStyle = ink; g.font = `400 ${Math.round(14 * s)}px ${sans}`; wrap(it.desc || '', w, 4).forEach((ln, i) => g.fillText(ln, x, top + ph + (22 + i * 19) * s))
+      g.fillStyle = muted; g.font = `400 ${Math.round(12 * s)}px ${sans}`; g.fillText([it.size, it.move, `${(+it.dur || 3).toFixed(1)}s`].filter(Boolean).join(' · '), x, y + h - 8 * s)
+    } else { // a reference or a picture
+      rr(x, y, w, h, 12 * s); g.clip(); g.fillStyle = box2; g.fillRect(x, y, w, h)
+      if (im) cover(im, x, y, w, h)
+      else { const r = byId(it.refId); g.fillStyle = ink; g.font = `500 ${Math.round(15 * s)}px ${sans}`; wrap(r ? headOf(r) : 'Deleted reference', w - 24 * s, 6).forEach((ln, i) => g.fillText(ln, x + 12 * s, y + (28 + i * 20) * s)) }
+    }
+    g.restore()
+  }
+  g.lineCap = 'round'; g.lineJoin = 'round'
+  for (const [, it] of all) {
+    if (it.type === 'arrow') { // edge to edge, as on the board, with a head and its label
+      const a = G.get(it.from), b = G.get(it.to); if (!a || !b) continue
+      const p = edgePoint(a, b.x + b.w / 2, b.y + b.h / 2), q = edgePoint(b, a.x + a.w / 2, a.y + a.h / 2)
+      const x1 = X(p.x), y1 = Y(p.y), x2 = X(q.x), y2 = Y(q.y), ang = Math.atan2(y2 - y1, x2 - x1), hl = 12 * s
+      g.strokeStyle = line; g.fillStyle = line; g.lineWidth = 2.2 * s
+      g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke()
+      g.beginPath(); g.moveTo(x2, y2); g.lineTo(x2 - hl * Math.cos(ang - .45), y2 - hl * Math.sin(ang - .45)); g.lineTo(x2 - hl * Math.cos(ang + .45), y2 - hl * Math.sin(ang + .45)); g.closePath(); g.fill()
+      if (it.label) { g.fillStyle = muted; g.font = `500 ${Math.round(13 * s)}px ${sans}`; g.textAlign = 'center'; g.fillText(String(it.label).slice(0, 60), (x1 + x2) / 2, (y1 + y2) / 2 - 8 * s); g.textAlign = 'left' }
+    }
+    if (it.type === 'stroke') { // the marker line where it is on the board, smoothed the same way
+      const p = it.points || [], ox = it.x || 0, oy = it.y || 0; if (p.length < 2) continue
+      const c = markerColor(it.color); g.strokeStyle = c && c.startsWith('var(') ? ink : (c || ink); g.lineWidth = (it.width || 4) * s
+      const P = i => [X(p[i] + ox), Y(p[i + 1] + oy)]
+      g.beginPath(); g.moveTo(...P(0))
+      for (let i = 2; i < p.length - 2; i += 2) { const [cx, cy] = P(i), [nx, ny] = P(i + 2); g.quadraticCurveTo(cx, cy, (cx + nx) / 2, (cy + ny) / 2) }
+      if (p.length >= 4) g.lineTo(...P(p.length - 2))
+      g.stroke()
+    }
+  }
+  g.fillStyle = muted; g.font = `500 ${Math.round(22 * s)}px ${sans}`; g.fillText('dailies', PAD * s, cv.height - 44 * s)
+  const file = `${slug(name) || 'board'}-board`
+  const blob = await new Promise(res => cv.toBlob(res, fmt === 'pdf' ? 'image/jpeg' : 'image/png', .9))
+  if (!blob) { toast('This board is too big to make into one picture. Export a smaller part, or zoom the board in and try again.'); return }
+  if (fmt === 'pdf') saveFile(file + '.pdf', await pdfFromJpeg(blob, cv.width, cv.height))
+  else saveFile(file + '.png', blob)
 }
 // a one-page PDF around a JPEG (pages are 1pt per 2px)
 async function pdfFromJpeg(jpg, w, h) {
@@ -14557,7 +14679,8 @@ $('#pj-wrap').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key
 function openProjActs(id, btn) {
   const m = $('#projmenu'), a = btn.getBoundingClientRect()
   PJ.menuIds = []; PJ.menuFor = id
-  m.innerHTML = `<button type="button" role="menuitem" data-pjact="rename">Rename</button><button type="button" role="menuitem" class="danger" data-pjact="delete">Delete project</button>`
+  const open = PJ.id === id && CV.id && CV.items.size && S.downloads // (the board is open and has something on it)
+  m.innerHTML = `<button type="button" role="menuitem" data-pjact="rename">Rename</button>${open ? '<button type="button" role="menuitem" data-pjact="png">Export board as PNG</button><button type="button" role="menuitem" data-pjact="pdf">Export board as PDF</button>' : ''}<button type="button" role="menuitem" class="danger" data-pjact="delete">Delete project</button>`
   m.hidden = false
   btn.setAttribute('aria-expanded', 'true')
   const r = m.getBoundingClientRect()
@@ -14652,6 +14775,7 @@ $('#projmenu').addEventListener('click', e => {
   if (act) {
     const p = pj(PJ.menuFor || PJ.id); closeProjMenu(); if (!p) return
     if (act === 'delete') { deleteProject(p); return }
+    if (act === 'png' || act === 'pdf') { exportCanvas(act); return }
     if (PJ.id !== p.id) openProject(p.id)
     setTimeout(() => { const n = $('#pj-name'); if (n) { n.focus(); n.select() } }, PJ.id === p.id ? 0 : 80)
     return
