@@ -2328,6 +2328,24 @@ body.notes-mode .top { border-bottom-color: var(--line-2); }
 .cv-plusmenu hr, .cv-arrmenu hr { width: 100%; height: 1px; margin: 4px 0; border: 0; background: var(--line); }
 .cv-selbar #cv-sel-arr[aria-expanded="true"] { background: var(--surface-3); }
 @media (pointer: coarse) { .cv-plusmenu button, .cv-arrmenu button { padding: 12px 12px; font-size: 14.5px; } }
+/* board tools part 2 (30 Nov): sections and the colour palette */
+.cv-item.cv-section { pointer-events: none; border-radius: 22px; box-sizing: border-box; background: color-mix(in srgb, var(--surface-2) 45%, transparent); border: 1px solid var(--line-2); }
+.cv-section .cv-sec-h, .cv-section > .cv-handle, .cv-section > .cv-conn { pointer-events: auto; }
+.cv-section .cv-sec-h { position: absolute; left: 0; top: 0; max-width: calc(100% - 20px); padding: 16px 22px 12px; box-sizing: border-box; font: 500 17px/1.2 var(--ui); color: var(--muted); letter-spacing: -.01em; cursor: grab; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: color .15s ease; }
+.cv-section .cv-sec-h:hover, .cv-section.selected .cv-sec-h { color: var(--text); }
+.cv-section .cv-sec-h .cv-t { outline: none; }
+.cv-section .cv-sec-h .cv-t[contenteditable="true"], .cv-section .cv-sec-h .cv-t[contenteditable="plaintext-only"] { cursor: text; color: var(--text); }
+#cv-vp.moving .cv-section .cv-sec-h { cursor: grabbing; }
+.cv-item.cv-palette { border-radius: 14px; background: var(--raised); border: 1px solid var(--line-2); box-shadow: 0 8px 28px rgba(0, 0, 0, .25); padding: 10px 10px 10px 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; }
+.cv-pal-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 500 13.5px var(--ui); color: var(--text); }
+.cv-pal-h button { border: 0; background: none; color: var(--muted); font: 500 12px var(--ui); padding: 4px 6px; border-radius: 6px; cursor: pointer; }
+.cv-pal-h button:hover { background: var(--surface-2); color: var(--text); }
+.cv-pal-sw { flex: 1; min-height: 0; display: flex; gap: 6px; }
+.cv-pal-sw button { flex: 1; min-width: 0; border: 0; border-radius: 9px; cursor: copy; display: flex; align-items: flex-end; justify-content: center; padding: 0 0 7px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); transition: scale .15s var(--ease-out, ease); }
+.cv-pal-sw button:active { scale: .96; }
+.cv-pal-sw button b { font: 500 10.5px var(--mono, ui-monospace, monospace); opacity: .85; overflow: hidden; }
+.cv-pal-sw em { align-self: center; font-style: normal; font-size: 12.5px; color: var(--faint); }
+.menu .cv-menu-h { padding: 6px 10px 2px; font: 500 11.5px var(--ui); color: var(--faint); }
 /* contact sheet: a plain label, a line to search on, text tags, square pictures with no captions until you point at one */
 .lib-head { display: flex; align-items: center; gap: 10px; font: 500 13px var(--ui); color: var(--muted); }
 .lib-count { margin-left: auto; color: var(--faint); }
@@ -2929,6 +2947,9 @@ body.pj-listmode #cv-vp, body.pj-listmode .cv-bar, body.pj-listmode .cv-top, bod
 .pjl-sub { margin: 4px 0 6px; font: 500 13.5px var(--ui); color: var(--text); }
 .pjl-sub em { font-style: normal; font-weight: 400; color: var(--faint); font-size: 12.5px; }
 .pjl-sec .pjl-todo, .pjl-sec .pjl-note, .pjl-sec .pjl-grid { margin-bottom: 10px; }
+.pjl-pal { display: flex; gap: 6px; height: 64px; margin: 0 0 10px; }
+.pjl-pal button { flex: 1; min-width: 0; border: 0; border-radius: 10px; display: flex; align-items: flex-end; justify-content: center; padding: 0 0 7px; cursor: copy; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .06); }
+.pjl-pal button b { font: 500 10.5px var(--mono, ui-monospace, monospace); opacity: .85; overflow: hidden; }
 </style>
 
 <header class="top">
@@ -10744,6 +10765,8 @@ function itemInner(it) {
   if (it.type === 'column') return `<div class="cv-col-h"><span class="cv-t">${esc(it.title || 'Column')}</span><em class="cv-col-n"></em></div><div class="cv-col-empty">Drop cards here</div>`
   if (it.type === 'todo') return todoHtml(it)
   if (it.type === 'shot') return shotHtml(it)
+  if (it.type === 'section') return sectionHtml(it)
+  if (it.type === 'palette') return paletteHtml(it)
   if (it.type === 'board') return `<div class="cv-board-ic">${BOARD_IC}</div><div class="cv-t">${esc(it.title || 'Board')}</div><button type="button" data-cvui data-openboard>Open board</button>`
   const r = byId(it.refId)
   if (!r) return `<div class="poster"><span class="code mono">This reference was deleted</span></div>`
@@ -10752,7 +10775,7 @@ function itemInner(it) {
 }
 function sigOf(it) {
   const r = it.type === 'ref' || it.type === 'shot' ? byId(it.refId) : null
-  return (it.type === 'shot' ? [it.ar, it.desc, it.dur, it.size, it.move, it.trans, it.audio].join('~') : '') + it.type + '|' + (it.text || '') + '|' + (it.title || '') + '|' + (it.items ? JSON.stringify(it.items) : '') + '|' + (it.image || '') + '|' + (r ? r.updatedAt + r.image + r.title : it.refId || '')
+  return (it.colors ? it.colors.join(',') + '|' : '') + (it.type === 'shot' ? [it.ar, it.desc, it.dur, it.size, it.move, it.trans, it.audio].join('~') : '') + it.type + '|' + (it.text || '') + '|' + (it.title || '') + '|' + (it.items ? JSON.stringify(it.items) : '') + '|' + (it.image || '') + '|' + (r ? r.updatedAt + r.image + r.title : it.refId || '')
 }
 function drawItem(id) {
   const it = CV.items.get(id)
@@ -10780,7 +10803,7 @@ function drawItem(id) {
     return
   }
   if (!el) {
-    el = document.createElement('div'); el.dataset.id = id; world.insertBefore(el, strokesSvg); CV.els.set(id, el)
+    el = document.createElement('div'); el.dataset.id = id; world.insertBefore(el, it.type === 'section' ? world.firstChild : strokesSvg); CV.els.set(id, el) // (sections sit behind everything)
     el.style.transform = `translate(${it.x}px, ${it.y}px)`
     if (it.col) el.style.visibility = 'hidden' // until its column has placed it
   }
@@ -10801,7 +10824,7 @@ function drawItem(id) {
   }
   el.style.width = textAuto(it) ? '' : (it.w || 200) + 'px'
   el.style.height = AUTO_H.has(it.type) && it.type !== 'column' ? '' : (it.h || 100) + 'px'
-  el.style.zIndex = it.type === 'column' ? 0 : it.z || 1
+  el.style.zIndex = it.type === 'column' || it.type === 'section' ? 0 : it.z || 1
   syncHandle(id)
   scheduleGeom()
 }
@@ -10925,7 +10948,7 @@ function applyGeom() {
     el.style.height = it.type === 'column' ? g.h + 'px' : AUTO_H.has(it.type) ? '' : g.h + 'px'
     el.style.visibility = ''
     if (d && d.kind === 'move' && d.moved && d.id === id) el.style.zIndex = d.z
-    else el.style.zIndex = it.type === 'column' ? 0 : it.z || 1
+    else el.style.zIndex = it.type === 'column' || it.type === 'section' ? 0 : it.z || 1
     if (it.type === 'column') {
       el.classList.toggle('is-empty', !g.n)
       const n = el.querySelector('.cv-col-n'); if (n) n.textContent = g.n || ''
@@ -11081,7 +11104,7 @@ async function addItem(data, { pick = true } = {}) {
   if (!CV.id || !S.canWrite) return null
   const id = rid('i-')
   if (data.type !== 'stroke') data.z = nextZ()
-  if (data.col === undefined && !['column', 'arrow', 'stroke'].includes(data.type)) { // dropped inside a column: it joins the stack
+  if (data.col === undefined && !['column', 'arrow', 'stroke', 'section'].includes(data.type)) { // dropped inside a column: it joins the stack
     const c = columnAtPoint(data.x + (data.w || 0) / 2, data.y + (data.h || 40) / 2)
     if (c) { data.col = c; data.idx = [...CV.items.values()].filter(x => x.col === c).length }
   }
@@ -11146,7 +11169,7 @@ async function addText(p, w) {
   const id = await addItem({ type: 'text', text: '', ...st, ...at })
   if (id) startEdit(id, true)
 }
-const isTitled = it => it && (it.type === 'column' || it.type === 'board')
+const isTitled = it => it && (it.type === 'column' || it.type === 'board' || it.type === 'section')
 function editTarget(id) { const el = CV.els.get(id), it = CV.items.get(id); return isTitled(it) ? el.querySelector('.cv-t') : el }
 function startEdit(id, fresh = false) {
   const el = CV.els.get(id)
@@ -11180,7 +11203,7 @@ function finishEdit() {
   t.contentEditable = 'false'
   renderFmt()
   if (isTitled(it)) {
-    const title = t.innerText.replace(/\n/g, ' ').trim().slice(0, 80) || (it.type === 'board' ? 'Board' : 'Column')
+    const title = t.innerText.replace(/\n/g, ' ').trim().slice(0, 80) || (it.type === 'board' ? 'Board' : it.type === 'section' ? 'Section' : 'Column')
     if (title !== (it.title || '')) {
       it.title = title
       if (CV.editFresh) { CV.undo.pop(); itemsRef().doc(id).update({ title }); pushUndo([{ op: 'create', id, data: { ...it, title } }]) }
@@ -11254,7 +11277,7 @@ function renderFmt() {
 }
 // the Delete bar for everything that isn't text (text has the trash button on its style bar)
 const selTarget = () => { const id = CV.sel, it = id && CV.items.get(id); return it && it.type !== 'text' && !CV.editing && S.canWrite && canvasOn() && CV.els.get(id) ? id : null }
-const selLabel = it => ['ref', 'image', 'video'].includes(it.type) ? 'Remove from canvas' : 'Delete'
+const selLabel = it => ['ref', 'image', 'video'].includes(it.type) ? 'Remove from canvas' : it.type === 'section' ? 'Remove section' : 'Delete'
 function placeSel() {
   const bar = $('#cv-sel'), group = CV.msel.size > 1 && S.canWrite && canvasOn(), id = group ? [...CV.msel][0] : selTarget()
   bar.hidden = !id
@@ -11398,6 +11421,7 @@ function inBox(x0, y0, x1, y1) {
   for (const [id, it] of CV.items) {
     if (it.type === 'arrow' || it.col) continue
     const g = it.type === 'stroke' ? bounds(id) : G.get(id); if (!g) continue
+    if (it.type === 'section') { if (g.x >= x0 && g.y >= y0 && g.x + g.w <= x1 && g.y + g.h <= y1) out.push(id); continue } // (a section only when the box takes it whole, so boxing cards inside one doesn't grab it)
     if (g.x < x1 && g.x + g.w > x0 && g.y < y1 && g.y + g.h > y0) out.push(id)
   }
   return out
@@ -11427,6 +11451,8 @@ vp.addEventListener('pointerdown', e => {
   CV.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
   if (CV.pointers.size === 2) {
     if (CV.drag && CV.drag.kind === 'stroke') CV.drag.path.remove()
+    if (CV.drag && CV.drag.kind === 'gmove' && CV.drag.moved) { vp.classList.remove('moving'); commitGroup(CV.drag) } // (a second finger mid-drag: keep what was moved, saved)
+    else if (CV.drag && CV.drag.kind === 'move' && CV.drag.moved && CV.items.get(CV.drag.id)) { vp.classList.remove('moving'); commitMove(CV.drag, CV.items.get(CV.drag.id)) }
     const [a, b] = [...CV.pointers.values()]
     CV.drag = { kind: 'pinch', dist: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }
     return
@@ -11461,7 +11487,7 @@ vp.addEventListener('pointerdown', e => {
     startConnect(CV.sel)
   } else if (e.target.closest('.cv-handle') && CV.sel) {
     const it = CV.items.get(CV.sel)
-    CV.drag = { kind: 'resize', id: CV.sel, sx: p.x, w: it.w || (geomAll().get(CV.sel) || {}).w || 200, h: it.h, w0: it.w || 0 }
+    CV.drag = { kind: 'resize', id: CV.sel, sx: p.x, sy: p.y, w: it.w || (geomAll().get(CV.sel) || {}).w || 200, h: it.h, w0: it.w || 0 }
   } else if (id && CV.items.get(id) && CV.items.get(id).type === 'arrow') {
     select(id)
   } else if (id && e.shiftKey && !CV.items.get(id).col) { // Shift-click adds a thing to the group, or takes it out
@@ -11470,9 +11496,15 @@ vp.addEventListener('pointerdown', e => {
     setMulti([...cur])
   } else if (id && CV.msel.has(id)) { // a picked group moves together
     let z = nextZ() // the group comes to the front, keeping its own order
-    const group = [...CV.msel].map(g => ({ id: g, it: CV.items.get(g) })).sort((a, b) => (a.it.z || 0) - (b.it.z || 0))
+    const ids = [...CV.msel] // (a picked section brings what's inside it)
+    for (const g of [...CV.msel]) if (CV.items.get(g)?.type === 'section') for (const k of sectionKids(g)) if (!ids.includes(k)) ids.push(k)
+    const group = ids.map(g => ({ id: g, it: CV.items.get(g) })).filter(x => x.it).sort((a, b) => (a.it.z || 0) - (b.it.z || 0))
       .map(({ id: g, it }) => ({ id: g, ox: it.x || 0, oy: it.y || 0, oz: it.z, z: it.type === 'stroke' || it.type === 'column' ? it.z : z++ }))
     CV.drag = { kind: 'gmove', sx: p.x, sy: p.y, moved: false, group }
+    vp.classList.add('moving')
+  } else if (id && CV.items.get(id).type === 'section') { // a section moves with everything inside it, as one step
+    select(id)
+    CV.drag = { kind: 'gmove', sx: p.x, sy: p.y, moved: false, group: sectionGroup(id) }
     vp.classList.add('moving')
   } else if (id) {
     select(id)
@@ -11548,7 +11580,8 @@ vp.addEventListener('pointermove', e => {
     const it = CV.items.get(d.id), el = CV.els.get(d.id)
     if (!it || !el) return
     d.nw = Math.max(it.type === 'text' ? 24 : 60, Math.round(d.w + p.x - d.sx))
-    d.nh = AUTO_H.has(it.type) ? undefined : Math.round(d.nw * (d.h / d.w))
+    if (it.type === 'section') { d.nw = Math.max(240, d.nw); d.nh = Math.max(140, Math.round((d.h || 300) + p.y - d.sy)) } // (any shape)
+    else d.nh = AUTO_H.has(it.type) ? undefined : Math.round(d.nw * (d.h / d.w))
     applyGeom()
   } else if (d.kind === 'connect') {
     const g = geomAll().get(d.from); if (!g) return
@@ -11702,6 +11735,7 @@ vp.addEventListener('dblclick', e => {
   const id = hit.dataset.id
   if (it.type === 'text') startEdit(id)
   else if (it.type === 'column') { if (under.closest('.cv-col-h')) startEdit(id) }
+  else if (it.type === 'section') { if (under.closest('.cv-sec-h')) startEdit(id) }
   else if (it.type === 'board') { if (under.closest('.cv-t')) startEdit(id); else if (it.canvasId) openBoard(it.canvasId) }
   else if (it.type === 'ref' && byId(it.refId)) openDetail(it.refId)
 })
@@ -13988,12 +14022,21 @@ async function exportCanvas(fmt) {
   g.fillStyle = (css.getPropertyValue('--bg') || '#0e100f').trim() || '#0e100f'; g.fillRect(0, 0, cv.width, cv.height)
   const name = (CV.list.find(c => c.id === CV.id) || {}).name || 'Board'
   g.fillStyle = ink; g.font = `500 ${Math.round(56 * s)}px ${sans}`; g.fillText(name.slice(0, 80), PAD * s, 96 * s)
-  const order = all.filter(([, it]) => it.type !== 'stroke' && it.type !== 'arrow').sort((a, b) => (a[1].type === 'column' ? -1 : 0) - (b[1].type === 'column' ? -1 : 0) || (a[1].z || 0) - (b[1].z || 0))
+  const order = all.filter(([, it]) => it.type !== 'stroke' && it.type !== 'arrow').sort((a, b) => ({ section: -2, column: -1 }[a[1].type] || 0) - ({ section: -2, column: -1 }[b[1].type] || 0) || (a[1].z || 0) - (b[1].z || 0))
   for (const [id, it] of order) {
     const gm = G.get(id); if (!gm) continue
     const x = X(gm.x), y = Y(gm.y), w = gm.w * s, h = gm.h * s, im = pics.get(id)
     g.save()
-    if (it.type === 'column' || it.type === 'board' || it.type === 'todo') {
+    if (it.type === 'section') { // a named area behind its cards, as on the board
+      rr(x, y, w, h, 22 * s); g.globalAlpha = .55; g.fillStyle = box; g.fill(); g.globalAlpha = 1
+      g.strokeStyle = line; g.globalAlpha = .35; g.lineWidth = 1.2 * s; g.stroke(); g.globalAlpha = 1
+      g.fillStyle = muted; g.font = `500 ${Math.round(17 * s)}px ${sans}`; g.fillText(String(it.title || 'Section').slice(0, 60), x + 22 * s, y + 34 * s)
+    } else if (it.type === 'palette') { // its swatches with their codes
+      rr(x, y, w, h, 14 * s); g.fillStyle = box; g.fill()
+      g.fillStyle = ink; g.font = `500 ${Math.round(13.5 * s)}px ${sans}`; g.fillText(String(it.title || 'Colours').slice(0, 40), x + 14 * s, y + 24 * s)
+      const cs = (it.colors || []).filter(c => HEX.test(c)), gp = 6 * s, top = y + 36 * s, sw = cs.length ? (w - 24 * s - gp * (cs.length - 1)) / cs.length : 0
+      cs.forEach((c, i) => { const sx = x + 14 * s + i * (sw + gp); rr(sx, top, sw, h - 46 * s, 9 * s); g.fillStyle = c; g.fill(); g.fillStyle = inkOn(c); g.font = `500 ${Math.round(10.5 * s)}px ui-monospace, monospace`; g.textAlign = 'center'; g.fillText(c.toUpperCase().slice(1), sx + sw / 2, y + h - 18 * s); g.textAlign = 'left' })
+    } else if (it.type === 'column' || it.type === 'board' || it.type === 'todo') {
       rr(x, y, w, h, 16 * s); g.fillStyle = box; g.fill()
       g.fillStyle = ink; g.font = `500 ${Math.round(17 * s)}px ${sans}`; g.fillText((it.title || (it.type === 'column' ? 'Column' : it.type === 'board' ? 'Board' : 'To do')).slice(0, 60), x + 16 * s, y + 30 * s)
       if (it.type === 'todo') { g.font = `400 ${Math.round(15 * s)}px ${sans}`; (it.items || []).slice(0, 14).forEach((t, i) => { g.fillStyle = t.d ? muted : ink; g.fillText((t.d ? '✓ ' : '○ ') + String(t.t || '').slice(0, 70), x + 16 * s, y + (58 + i * 24) * s) }) }
@@ -15074,11 +15117,17 @@ function renderPjList() {
   const items = [...CV.items.entries()].sort(byPos)
   const cols = items.filter(([, it]) => it.type === 'column')
   const inCol = new Set(cols.map(([id]) => id)), loose = ([, it]) => !(it.col && inCol.has(it.col)) // (what sits in a column is listed under that column)
-  const texts = items.filter(([, it]) => it.type === 'text' && (it.text || '').trim()).filter(loose)
+  // a section lists the notes, pictures and palettes inside it under its own name (in reading order)
+  const secs = items.filter(([, it]) => it.type === 'section'), inSec = new Map()
+  for (const [sid] of secs) for (const k of sectionKids(sid, G)) if (!inSec.has(k)) inSec.set(k, sid)
+  for (const [sid] of secs) inSec.delete(sid) // (a section inside a section gets its own heading)
+  const free = ([id]) => !inSec.has(id)
+  const texts = items.filter(([, it]) => it.type === 'text' && (it.text || '').trim()).filter(loose).filter(free)
   const todos = items.filter(([, it]) => it.type === 'todo').filter(loose)
   const shots = (typeof shotOrder === 'function' ? shotOrder(G) : []).filter(s => loose([s.id, s.it]))
   const boards = items.filter(([, it]) => it.type === 'board').filter(loose)
-  const cards = items.filter(([, it]) => (it.type === 'ref' || it.type === 'image')).filter(loose)
+  const cards = items.filter(([, it]) => (it.type === 'ref' || it.type === 'image')).filter(loose).filter(free)
+  const pals = items.filter(([, it]) => it.type === 'palette').filter(loose).filter(free)
   const sketches = items.some(([, it]) => it.type === 'stroke' || it.type === 'arrow')
   const here = CV.list.find(c => c.id === CV.id), parent = here && here.parent && CV.list.find(c => c.id === here.parent)
   const card = ([id, it]) => {
@@ -15093,6 +15142,7 @@ function renderPjList() {
   const shotRow = (it, n) => { const r = it.refId && byId(it.refId), pic = it.image ? imgSrc(it.image) : r && (r.thumb || r.image) ? wallSrc(r) : null, ar = (typeof SHOT_AR !== 'undefined' && SHOT_AR[it.ar]) || .5625
     return `<div class="pjl-shot"><div class="pjl-shot-pic" style="aspect-ratio:${(1 / ar).toFixed(3)}">${pic ? `<img alt="" loading="lazy" src="${esc(pic)}">` : ''}${n ? `<b>${n}</b>` : ''}</div><div class="pjl-shot-tx"><span class="pjl-shot-meta">${esc([it.size, it.move, `${(+it.dur || 3).toFixed(1)}s`].filter(Boolean).join(' · '))}</span>${it.desc ? `<p>${esc(it.desc)}</p>` : '<p class="faint">No description yet</p>'}${it.audio ? `<p class="pjl-audio">♪ ${esc(it.audio)}</p>` : ''}</div></div>` }
   const boardRow = it => `<button type="button" class="pjl-board" ${it.canvasId ? `data-pjl-board="${esc(it.canvasId)}"` : 'disabled'}><span>${BOARD_IC}</span><b>${esc(it.title || 'Board')}</b><em>Open</em></button>`
+  const palRow = it => { const cs = (it.colors || []).filter(h => HEX.test(h)); return cs.length ? `<div class="pjl-pal">${cs.map(h => `<button type="button" data-pjl-hex="${h}" style="background:${h};color:${inkOn(h)}" aria-label="Copy ${h.toUpperCase()}"><b>${h.toUpperCase().slice(1)}</b></button>`).join('')}</div>` : '' }
   const sec = (title, body, n) => body ? `<section class="pjl-sec"><h4>${title}${n ? ` <em>${n}</em>` : ''}</h4>${body}</section>` : ''
   let html = ''
   if (parent) html += `<button type="button" class="pjl-board pjl-up" data-pjl-board="${esc(parent.id)}"><span>←</span><b>${esc(parent.name || 'Back')}</b><em>Back</em></button>` // (inside a board within the project: the way back up)
@@ -15100,6 +15150,14 @@ function renderPjList() {
   html += todos.map(([id, it]) => { const list = it.items || [], done = list.filter(x => x.d).length; return sec(esc(it.title || 'To do'), todoList(id, it), list.length ? `${done}/${list.length}` : '') }).join('')
   html += sec('Storyboard', shots.map((s, i) => shotRow(s.it, i + 1)).join(''), shots.length ? `${shots.length} · ${fmtDur(shots.reduce((a, s) => a + (+s.it.dur || 3), 0))}` : '')
   html += sec('Boards', boards.map(([, it]) => boardRow(it)).join(''))
+  html += secs.map(([sid, sc]) => { // a section: its notes, then its pictures, then its colours
+    const kids = items.filter(([id, it]) => inSec.get(id) === sid && loose([id, it]))
+    const ks = kids.filter(([, it]) => it.type === 'ref' || it.type === 'image')
+    const body = kids.filter(([, it]) => it.type === 'text' && (it.text || '').trim()).map(([, it]) => note(it)).join('') +
+      (ks.length ? `<div class="pjl-grid">${ks.map(card).join('')}</div>` : '') + kids.filter(([, it]) => it.type === 'palette').map(([, it]) => palRow(it)).join('')
+    return sec(esc(sc.title || 'Section'), body || '<p class="faint">Empty section</p>', ks.length || '')
+  }).join('')
+  html += sec('Colours', pals.map(([, it]) => palRow(it)).join(''))
   html += cols.map(([cid, c]) => { // a column's cards of every kind, in the column's own order
     const kids = items.filter(([, it]) => it.col === cid).sort((a, b) => (a[1].idx ?? 0) - (b[1].idx ?? 0))
     // in the column's own order; pictures next to each other share a two-column grid
@@ -15117,7 +15175,7 @@ function renderPjList() {
     flush()
     return sec(esc(c.title || 'Column'), body || '<p class="faint">Empty column</p>', kids.length || '')
   }).join('')
-  html += sec(cols.length ? 'Everything else' : 'References', cards.length ? `<div class="pjl-grid">${cards.map(card).join('')}</div>` : '', cards.length || '')
+  html += sec(cols.length || secs.length ? 'Everything else' : 'References', cards.length ? `<div class="pjl-grid">${cards.map(card).join('')}</div>` : '', cards.length || '')
   if (!html || html.startsWith('<button type="button" class="pjl-board pjl-up"') && html.indexOf('pjl-sec') < 0) html += sketches
     ? `<div class="pjl-empty"><h3>This board has sketches</h3><p>Lines and arrows don't fit a list: switch to Board to see them.</p><button type="button" class="btn" data-pjview="board">Show the board</button></div>`
     : `<div class="pjl-empty"><h3>Nothing on this board yet</h3><p>Add references from your Library, or switch to the board to write and draw.</p>${S.canWrite ? '<button type="button" class="btn primary" data-pjl-add>Add references</button>' : ''}</div>`
@@ -15128,6 +15186,7 @@ $('#canvas-view').addEventListener('click', e => {
   const r = e.target.closest('[data-pjl-ref]')
   if (r) { const list = ($('#pj-list').dataset.refs || '').split(',').map(byId).filter(Boolean); openDetail(r.dataset.pjlRef, list); return }
   const bd = e.target.closest('[data-pjl-board]'); if (bd) { openBoard(bd.dataset.pjlBoard); return }
+  const hx = e.target.closest('[data-pjl-hex]'); if (hx) { copyText(hx.dataset.pjlHex.toUpperCase(), hx.dataset.pjlHex.toUpperCase()); return }
   if (e.target.closest('[data-pjl-add]')) $('#pj-addrefs')?.click()
 })
 $('#canvas-view').addEventListener('change', e => {
@@ -15159,6 +15218,8 @@ const PLUS_ITEMS = [
   ['shot', 'Shot', 'A frame with notes'],
   ['storyboard', 'Storyboard', 'Six shots, 3 × 2'],
   ['board', 'Board inside', 'A board within this one'],
+  ['section', 'Section', 'A named area that carries its cards'],
+  ['palette', 'Colour palette', 'The colours of this board'],
   ['upload', 'Picture from your computer', ''],
   ['library', 'From your library', '']
 ]
@@ -15177,6 +15238,7 @@ $('#cv-plus').addEventListener('click', e => {
   closeQuick(); closeArr()
   m.innerHTML = PLUS_ITEMS.filter(([k]) => k !== 'upload' || S.assets).map(([k, t, d]) =>
     `<button type="button" role="menuitem" data-plus="${k}"><span>${t}</span>${d ? `<em>${d}</em>` : ''}</button>`).join('') +
+    '<hr><div class="cv-menu-h">Start from a template</div>' + Object.entries(TEMPLATES).map(([k, t]) => `<button type="button" role="menuitem" data-tpl="${k}"><span>${t.name}</span><em>${t.hint}</em></button>`).join('') +
     (tidyTargets(null).length > 1 ? '<hr><button type="button" role="menuitem" data-plus="tidy"><span>Tidy up the board</span><em>Line everything up neatly</em></button>' : '')
   m.hidden = false
   $('#cv-plus').setAttribute('aria-expanded', 'true')
@@ -15184,6 +15246,8 @@ $('#cv-plus').addEventListener('click', e => {
   m.querySelector('button')?.focus({ preventScroll: true })
 })
 $('#cv-plusmenu').addEventListener('click', e => {
+  const tpl = e.target.closest('[data-tpl]')?.dataset.tpl
+  if (tpl) { closePlus(); addTemplate(tpl, plusSpot()); return }
   const k = e.target.closest('[data-plus]')?.dataset.plus; if (!k) return
   closePlus()
   if (!S.canWrite || !CV.id) return
@@ -15191,7 +15255,7 @@ $('#cv-plusmenu').addEventListener('click', e => {
   if (k === 'upload') { $('#cv-plus-file').click(); return }
   if (k === 'tidy') { tidyUp(null); return }
   const p = plusSpot()
-  ;({ text: addText, column: addColumnAt, todo: addTodoAt, board: addBoardAt, shot: addShotAt, storyboard: addStoryboardAt })[k](p)
+  ;({ text: addText, column: addColumnAt, todo: addTodoAt, board: addBoardAt, shot: addShotAt, storyboard: addStoryboardAt, section: addSectionAt, palette: addPaletteAt })[k](p)
 })
 $('#cv-plus-file').addEventListener('change', async e => {
   const files = [...(e.target.files || [])].filter(f => /^image\//.test(f.type)).slice(0, 12); e.target.value = ''
@@ -15225,19 +15289,29 @@ function tidyTargets(ids) {
     if (!CV.els.get(id)) continue
     out.push(id)
   }
-  return out
+  // a card inside a section that's also being moved rides along with its section instead of being placed on its own
+  const secs = out.filter(id => CV.items.get(id).type === 'section')
+  if (!secs.length) return out
+  const G = geomAll(), inside = new Set(secs.flatMap(id => sectionKids(id, G)))
+  return out.filter(id => !inside.has(id))
 }
 // moves several cards at once, saved as one undo step, gliding there so you can see where each one went
-function moveMany(moves, label) {
-  const ops = []
+function moveMany(moves, label, extra = []) {
+  const ops = [], G = geomAll(), listed = new Set(moves.map(m => m.id))
+  for (const m of [...moves]) { // a section takes what's inside it along, by the same amount
+    const it = CV.items.get(m.id); if (!it || it.type !== 'section') continue
+    const dx = Math.round(m.x) - it.x, dy = Math.round(m.y) - it.y
+    if (dx || dy) for (const k of sectionKids(m.id, G)) if (!listed.has(k)) { const kt = CV.items.get(k); listed.add(k); moves.push({ id: k, x: kt.x + dx, y: kt.y + dy }) }
+  }
   for (const m of moves) {
     const it = CV.items.get(m.id); if (!it) continue
     const x = Math.round(m.x), y = Math.round(m.y)
     if (it.x === x && it.y === y) continue
     ops.push({ op: 'update', id: m.id, before: { x: it.x, y: it.y }, after: { x, y } })
   }
-  if (!ops.length) { toast('Already neat'); return }
+  if (!ops.length && !extra.length) { toast('Already neat'); return }
   const from = new Map(ops.map(o => [o.id, o.before]))
+  for (const op of extra) { Object.assign(CV.items.get(op.id), op.after); itemsRef().doc(op.id).update(op.after).catch(e => toast('Couldn’t save: ' + e.message)); drawItem(op.id); ops.push(op) }
   for (const op of ops) { Object.assign(CV.items.get(op.id), op.after); itemsRef().doc(op.id).update(op.after).catch(e => toast('Couldn’t save: ' + e.message)) }
   pushUndo(ops)
   glide(ops, from)
@@ -15255,7 +15329,7 @@ function finishGlide() {
 }
 function glide(ops, from) {
   finishGlide()
-  const to = new Map(ops.map(o => [o.id, o.after]))
+  const to = new Map(ops.filter(o => from.has(o.id)).map(o => [o.id, o.after])) // (only moves glide; a size change is already drawn)
   GLIDE = { to, raf: 0 }
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden) return finishGlide()
   const t0 = performance.now(), dur = 420, mine = GLIDE
@@ -15282,14 +15356,14 @@ for (const [name, base] of [['undoCv', undoCv], ['redoCv', redoCv], ['persistLay
 // ---- Tidy up: keeps the order you read them in (rows top to bottom, left to right) and packs them into neat rows
 // with even gaps, starting where the top-left card already is. Sizes never change. Storyboard shots stay together as their
 // own block of rows of three underneath, in their shot order, so a storyboard never gets mixed in with the references.
-function tidyUp(ids) {
+function tidyUp(ids, opt = {}) {
   if (!S.canWrite) return
   const list = tidyTargets(ids)
-  if (list.length < 2) { toast('Nothing to tidy yet'); return }
+  if (list.length < (opt.fit ? 1 : 2)) { toast('Nothing to tidy yet'); return }
   const G = geomAll(), all = list.map(id => ({ id, it: CV.items.get(id), ...G.get(id) })).filter(c => c.w)
   const cards = all.filter(c => c.it.type !== 'shot'), inSet = new Set(all.filter(c => c.it.type === 'shot').map(c => c.id))
   const shots = shotOrder(G).filter(s => inSet.has(s.id)).map(s => ({ id: s.id, ...s.g }))
-  const gap = 32, x0 = Math.min(...all.map(c => c.x)), y0 = Math.min(...all.map(c => c.y))
+  const gap = 32, x0 = opt.x0 ?? Math.min(...all.map(c => c.x)), y0 = opt.y0 ?? Math.min(...all.map(c => c.y))
   const moves = []
   let y = y0
   if (cards.length) {
@@ -15303,22 +15377,25 @@ function tidyUp(ids) {
     }
     const order = rows.sort((a, b) => a.top - b.top).flatMap(r => r.cards.sort((a, b) => a.x - b.x))
     const area = order.reduce((n, c) => n + (c.w + gap) * (c.h + gap), 0)
-    const maxW = Math.max(Math.max(...order.map(c => c.w)), Math.sqrt(area) * 1.6)
+    const maxW = Math.max(Math.max(...order.map(c => c.w)), opt.maxW ?? Math.sqrt(area) * 1.6)
     let x = x0, rowH = 0
     for (const c of order) {
       if (x > x0 && x + c.w > x0 + maxW) { x = x0; y += rowH + gap; rowH = 0 }
       moves.push({ id: c.id, x, y })
       x += c.w + gap; rowH = Math.max(rowH, c.h)
     }
-    y += rowH + gap * 2
+    y += rowH + (shots.length ? gap * 2 : 0)
   }
   for (let i = 0; i < shots.length; i += 3) { // the same spacing a new storyboard gets
     const row = shots.slice(i, i + 3)
     let x = x0
     for (const s of row) { moves.push({ id: s.id, x, y }); x += s.w + 28 }
-    y += Math.max(...row.map(s => s.h)) + 40
+    y += Math.max(...row.map(s => s.h)) + (i + 3 < shots.length ? 40 : 0)
   }
-  moveMany(moves, ids ? 'Tidied' : 'Board tidied')
+  const extra = []
+  const sec = opt.fit && CV.items.get(opt.fit)
+  if (sec && y + SEC_PAD > sec.y + sec.h) extra.push({ op: 'update', id: opt.fit, before: { h: sec.h }, after: { h: Math.round(y + SEC_PAD - sec.y) } }) // (the section grows to hold them)
+  moveMany(moves, ids ? 'Tidied' : 'Board tidied', extra)
 }
 
 // ---- Align and Spread, for several picked cards
@@ -15355,9 +15432,10 @@ $('#cv-sel-arr').addEventListener('click', e => {
   const m = $('#cv-arrmenu')
   if (!m.hidden) return closeArr()
   closePlus()
-  const n = tidyTargets(CV.msel).length
-  m.innerHTML = ARR_ITEMS.filter(x => !x || !['across', 'down'].includes(x[0]) || n > 2)
-    .map(x => x ? `<button type="button" role="menuitem" data-arr="${x[0]}">${x[1]}</button>` : '<hr>').join('')
+  const n = tidyTargets(CV.msel).length, oneSec = selSection()
+  const rows = oneSec ? [['tidyin', 'Tidy up inside'], ['fit', 'Fit to what’s inside']]
+    : ARR_ITEMS.filter(x => !x || !['across', 'down'].includes(x[0]) || n > 2).flatMap(x => x && x[0] === 'tidy' ? [x, ['wrap', 'Put in a section']] : [x])
+  m.innerHTML = rows.map(x => x ? `<button type="button" role="menuitem" data-arr="${x[0]}">${x[1]}</button>` : '<hr>').join('')
   m.hidden = false
   $('#cv-sel-arr').setAttribute('aria-expanded', 'true')
   placeAbove(m, $('#cv-sel-arr').getBoundingClientRect())
@@ -15366,12 +15444,16 @@ $('#cv-sel-arr').addEventListener('click', e => {
 $('#cv-arrmenu').addEventListener('click', e => {
   const k = e.target.closest('[data-arr]')?.dataset.arr; if (!k) return
   closeArr()
-  if (k === 'tidy') tidyUp(new Set(CV.msel)); else alignSel(k)
+  if (k === 'tidyin') tidyInSection(CV.sel)
+  else if (k === 'fit') fitSection(CV.sel)
+  else if (k === 'wrap') wrapInSection(new Set(CV.msel))
+  else if (k === 'tidy') tidyUp(new Set(CV.msel)); else alignSel(k)
 })
-// Arrange shows on the group bar only, when two or more movable cards are picked
+// Arrange shows on the group bar when two or more movable cards are picked, and for one picked section
+const selSection = () => !CV.msel.size && CV.sel && CV.items.get(CV.sel)?.type === 'section' ? CV.sel : null
 const placeSelBase = placeSel
 placeSel = function () {
-  const show = CV.msel.size > 1 && S.canWrite && canvasOn() && tidyTargets(CV.msel).length > 1
+  const show = S.canWrite && canvasOn() && ((CV.msel.size > 1 && tidyTargets(CV.msel).length > 1) || !!selSection())
   $('#cv-sel-arr').hidden = !show // (set before the bar measures itself, so it centres with the button in it)
   if (!show) closeArr()
   placeSelBase()
@@ -15382,5 +15464,165 @@ vp.addEventListener('pointerdown', finishGlide, true)
 // changing page closes these menus too, like every other floating menu
 const closeTransientBase = closeTransient
 closeTransient = function (...a) { closePlus(); closeArr(); finishGlide(); return closeTransientBase.apply(this, a) }
+// ======== board tools part 2 (30 Nov): sections, templates and the board's colour palette ========
+
+// ---- sections: a named area behind cards. Drag it by its name and everything inside comes along (one undo step); drag its
+// corner to make it any size. What's "inside" is simply what sits inside it when you grab it: nothing to keep in sync.
+// Its middle lets clicks through, so boxing cards inside a section, or double-clicking to add something there, works as before.
+const sectionHtml = it => `<div class="cv-sec-h" title="Drag to move the section and what's in it · double-click to rename"><span class="cv-t">${esc(it.title || 'Section')}</span></div>`
+function sectionKids(id, G = geomAll()) {
+  const s = G.get(id), out = []
+  if (!s) return out
+  for (const [kid, it] of CV.items) {
+    if (kid === id || it.type === 'arrow') continue
+    if (it.col && CV.items.get(it.col)) continue // (a card in a column goes where its column goes)
+    const g = it.type === 'stroke' ? bounds(kid) : G.get(kid); if (!g) continue
+    const cx = g.x + g.w / 2, cy = g.y + g.h / 2
+    if (cx > s.x && cx < s.x + s.w && cy > s.y && cy < s.y + s.h) out.push(kid)
+  }
+  return out
+}
+// the group a section drag moves: the section stays at the back, what's inside keeps its stacking order and comes forward
+function sectionGroup(id) {
+  const sec = CV.items.get(id)
+  let z = nextZ()
+  const kids = sectionKids(id).map(k => ({ id: k, it: CV.items.get(k) })).sort((a, b) => (a.it.z || 0) - (b.it.z || 0))
+    .map(({ id: k, it }) => ({ id: k, ox: it.x || 0, oy: it.y || 0, oz: it.z, z: it.type === 'stroke' || it.type === 'column' || it.type === 'section' ? it.z : z++ }))
+  return [{ id, ox: sec.x || 0, oy: sec.y || 0, oz: sec.z, z: sec.z }, ...kids]
+}
+const SEC_PAD = 28, SEC_HEAD = 84 // room inside a section: around the edges, and under its name
+async function addSectionAt(p, { w = 640, h = 420, title = 'Section', edit = true } = {}) {
+  const id = await addItem({ type: 'section', title, x: Math.round(p.x - w / 2), y: Math.round(p.y - h / 2), w, h }, { pick: edit })
+  if (id && edit) setTimeout(() => startEdit(id, true), 40)
+  return id
+}
+// "Put in a section": a section drawn around the picked cards, named straight away
+function wrapInSection(ids) {
+  const G = geomAll(), gs = [...ids].map(id => CV.items.get(id)?.type === 'stroke' ? bounds(id) : G.get(id)).filter(Boolean)
+  if (!gs.length) return
+  const x = Math.min(...gs.map(g => g.x)) - SEC_PAD, y = Math.min(...gs.map(g => g.y)) - SEC_HEAD
+  const w = Math.max(...gs.map(g => g.x + g.w)) + SEC_PAD - x, h = Math.max(...gs.map(g => g.y + g.h)) + SEC_PAD - y
+  addSectionAt({ x: x + w / 2, y: y + h / 2 }, { w: Math.max(240, Math.round(w)), h: Math.max(140, Math.round(h)) })
+}
+// "Fit to what's inside": the section's edges hug its cards again
+function fitSection(id) {
+  const sec = CV.items.get(id); if (!sec || !S.canWrite) return
+  const G = geomAll(), kids = sectionKids(id, G)
+  if (!kids.length) { toast('Nothing inside this section yet'); return }
+  const gs = kids.map(k => CV.items.get(k).type === 'stroke' ? bounds(k) : G.get(k))
+  const x = Math.round(Math.min(...gs.map(g => g.x)) - SEC_PAD), y = Math.round(Math.min(...gs.map(g => g.y)) - SEC_HEAD)
+  const after = { x, y, w: Math.max(240, Math.round(Math.max(...gs.map(g => g.x + g.w)) + SEC_PAD - x)), h: Math.max(140, Math.round(Math.max(...gs.map(g => g.y + g.h)) + SEC_PAD - y)) }
+  const before = { x: sec.x, y: sec.y, w: sec.w, h: sec.h }
+  if (JSON.stringify(before) === JSON.stringify(after)) { toast('Already fits'); return }
+  Object.assign(sec, after); drawItem(id); applyGeom(); placeSel()
+  updateItem(id, before, after)
+  toast('Section fitted', { label: 'Undo', run: undoThis(CV.undo[CV.undo.length - 1]) })
+}
+// "Tidy up inside": its cards packed in neat rows inside it; the section grows taller if they need the room
+function tidyInSection(id) {
+  const sec = CV.items.get(id); if (!sec || !S.canWrite) return
+  const kids = new Set(sectionKids(id))
+  if (!tidyTargets(kids).length) { toast('Nothing inside this section yet'); return }
+  tidyUp(kids, { x0: sec.x + SEC_PAD, y0: sec.y + SEC_HEAD, maxW: (sec.w || 640) - SEC_PAD * 2, fit: id })
+}
+
+// ---- the board's colour palette: a card with the main colours of the pictures on this board. Click a colour to copy it;
+// "Refresh" works them out again after pictures are added or removed.
+const paletteHtml = it => {
+  const cs = (it.colors || []).filter(h => HEX.test(h))
+  return `<div class="cv-pal-h"><span>${esc(it.title || 'Colours')}</span>${S.canWrite ? '<button type="button" data-cvui data-palrefresh title="Work the colours out again from the pictures on this board">Refresh</button>' : ''}</div>` +
+    `<div class="cv-pal-sw">${cs.length ? cs.map(h => `<button type="button" data-cvui data-hex="${h}" title="Copy ${h.toUpperCase()}" style="background:${h};color:${inkOn(h)}"><b>${h.toUpperCase().slice(1)}</b></button>`).join('')
+      : '<em>Add pictures to this board, then Refresh</em>'}</div>`
+}
+const inkOn = h => { const n = parseInt(h.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#0e100f' : '#fffce1' }
+const hexRgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255] }
+// every picture on the board gives its colours with their share; close colours are merged and the biggest shares win
+async function boardColours(n = 7) {
+  const parts = [], seen = new Set()
+  const load = src => new Promise(res => { const i = new Image(); i.onload = () => { try { res(paletteOf(i)) } catch { res(null) } }; i.onerror = () => res(null); i.src = src })
+  const jobs = []
+  for (const it of CV.items.values()) {
+    const r = (it.type === 'ref' || it.type === 'shot') && it.refId ? byId(it.refId) : null
+    if (r && !seen.has(r.id)) { seen.add(r.id); if ((r.pal || []).length) parts.push(r.pal); else if (r.image) jobs.push(load(imgSrc(r.image))) }
+    else if ((it.type === 'image' || it.type === 'shot') && it.image && !seen.has(it.image)) { seen.add(it.image); jobs.push(load(imgSrc(it.image))) }
+  }
+  if (jobs.length) for (const p of await Promise.all(jobs.slice(0, 40))) if (p && p.length) parts.push(p)
+  const bins = []
+  for (const pal of parts) for (const x of pal) {
+    const [h, pct] = String(x).split(':'); if (!HEX.test(h)) continue
+    const rgb = hexRgb(h), w = (+pct || 20) / 100
+    const b = bins.find(b => Math.hypot(b.rgb[0] - rgb[0], b.rgb[1] - rgb[1], b.rgb[2] - rgb[2]) < 34)
+    if (b) { const t = b.w + w; b.rgb = b.rgb.map((v, i) => (v * b.w + rgb[i] * w) / t); b.w = t } else bins.push({ rgb, w })
+  }
+  return bins.sort((a, b) => b.w - a.w).slice(0, n).map(b => '#' + b.rgb.map(v => Math.round(v).toString(16).padStart(2, '0')).join(''))
+}
+async function addPaletteAt(p, { pick = true } = {}) {
+  const cv = CV.id, colors = await boardColours()
+  if (CV.id !== cv) return null // (the board changed while the colours were worked out)
+  const id = await addItem({ type: 'palette', title: 'Colours', colors, x: Math.round(p.x - 190), y: Math.round(p.y - 66), w: 380, h: 132 }, { pick })
+  if (pick && !colors.length) toast('No pictures on this board yet: add some, then press Refresh on the palette')
+  return id
+}
+async function refreshPalette(id) {
+  const it = CV.items.get(id); if (!it || !S.canWrite) return
+  const cv = CV.id, colors = await boardColours()
+  if (CV.id !== cv || !CV.items.has(id)) return
+  if (!colors.length) { toast('No pictures on this board to take colours from'); return }
+  const before = { colors: it.colors || [] }
+  if (JSON.stringify(before.colors) === JSON.stringify(colors)) { toast('Colours are up to date'); return }
+  it.colors = colors; drawItem(id)
+  updateItem(id, before, { colors })
+  toast('Colours updated', { label: 'Undo', run: undoThis(CV.undo[CV.undo.length - 1]) })
+}
+vp.addEventListener('click', e => {
+  const rf = e.target.closest('[data-palrefresh]'); if (rf) { const id = rf.closest('.cv-item')?.dataset.id; if (id) refreshPalette(id); return }
+  const sw = e.target.closest('.cv-palette [data-hex]'); if (sw) copyText(sw.dataset.hex.toUpperCase(), sw.dataset.hex.toUpperCase())
+})
+
+// ---- templates: a ready layout of sections, notes and shots in the middle of the view, as one undo step
+const TEMPLATES = {
+  moodboard: { name: 'Moodboard', hint: 'Mood, colour, type' },
+  frames: { name: 'Style frames', hint: 'Three 16:9 frames + notes' },
+  brief: { name: 'Brief + storyboard', hint: 'A brief over six shots' }
+}
+async function addTemplate(key, p) {
+  if (!S.canWrite || !CV.id) return
+  const cv = CV.id, colors = key === 'moodboard' ? await boardColours() : [] // (worked out first, so nothing else lands inside the template's undo step)
+  if (CV.id !== cv) return
+  const k = CV.undo.length, sec = (x, y, w, h, title) => addItem({ type: 'section', title, x: Math.round(x), y: Math.round(y), w, h }, { pick: false })
+  const note = (x, y, text, w) => addItem({ type: 'text', text, ...textNext(), x: Math.round(x), y: Math.round(y), ...(w && { w }) }, { pick: false })
+  if (key === 'moodboard') {
+    note(p.x - 660, p.y - 380, 'It should feel: …, …, …', 860)
+    sec(p.x - 660, p.y - 300, 860, 600, 'Mood')
+    sec(p.x + 240, p.y - 300, 420, 280, 'Colour')
+    sec(p.x + 240, p.y + 20, 420, 280, 'Type and texture')
+    addItem({ type: 'palette', title: 'Colours', colors, x: Math.round(p.x + 240 + SEC_PAD), y: Math.round(p.y - 300 + SEC_HEAD + 20), w: 364, h: 132 }, { pick: false })
+  } else if (key === 'frames') {
+    for (let i = 0; i < 3; i++) {
+      const x = p.x - 1000 + i * 680
+      sec(x, p.y - 240, 640, 360 + SEC_HEAD, `Style frame ${i + 1}`)
+      note(x, p.y + 232, 'Notes: light, lens, palette…', 640)
+    }
+  } else if (key === 'brief') {
+    sec(p.x - 510, p.y - 420, 1020, 300, 'Brief')
+    note(p.x - 510 + SEC_PAD, p.y - 420 + SEC_HEAD, 'What it’s for, who it’s for, how it should feel, what to avoid.', 960)
+    const rowH = 300 * (SHOT_AR[lastShotAr] || .5625) + 190 // (the shape the storyboard's shots will have)
+    sec(p.x - 510, p.y - 110, 1020, Math.round(90 + rowH * 2 + 40 + 60), 'Storyboard')
+    addStoryboardAt({ x: p.x, y: p.y + 180 })
+  }
+  const merged = CV.undo.splice(k).flat(); if (merged.length) CV.undo.push(merged) // one Undo takes the whole template back
+  select(null)
+  toast(`${TEMPLATES[key].name} added`, { label: 'Undo', run: undoThis(CV.undo[CV.undo.length - 1]) })
+  setTimeout(() => fitAll(), 120)
+}
+
+// nested sections: the bigger one always sits behind the smaller, whatever order they arrived in
+function orderSections() {
+  const els = [...CV.items].filter(([, it]) => it.type === 'section').sort((a, b) => (b[1].w || 0) * (b[1].h || 0) - (a[1].w || 0) * (a[1].h || 0)).map(([id]) => CV.els.get(id)).filter(Boolean)
+  const set = new Set(els), ref = [...world.childNodes].find(n => !set.has(n)) || null
+  for (const el of els) world.insertBefore(el, ref) // biggest first, so it ends up furthest back
+}
+const drawItemBase = drawItem
+drawItem = function (id) { drawItemBase(id); if (CV.items.get(id)?.type === 'section') orderSections() }
 </script>
 </body></html>
