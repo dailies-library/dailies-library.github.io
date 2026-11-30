@@ -2526,6 +2526,27 @@ body.selecting .fab { display: none !important; }
 .cst-chips button:hover { color: var(--text); }
 .cst-chips button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
 .cst-chips i { width: 1px; align-self: stretch; margin: 5px 3px; background: var(--line-2); }
+/* collect while you browse (1 Dec): Pick and Add to project in the bar, and a tray of picked references */
+.cst-ghost { flex: none; height: 34px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-2); background: none; color: var(--text); font: 500 13px var(--ui); cursor: pointer; transition: background-color .15s ease, border-color .15s ease; white-space: nowrap; }
+.cst-ghost:hover { background: var(--surface-2); }
+.cst-pinbtn.on { background: color-mix(in srgb, #ffb45e 18%, transparent); border-color: color-mix(in srgb, #ffb45e 55%, transparent); }
+.cst-tray { position: absolute; right: 18px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 4; width: 280px; display: grid; gap: 10px; padding: 12px; border-radius: 14px; background: var(--raised); border: 1px solid var(--line-2); box-shadow: var(--shadow); animation: cstIn .3s var(--ease-out, cubic-bezier(.23, 1, .32, 1)) backwards; }
+.cst-tray[hidden] { display: none; }
+.cst-tray-h { display: flex; align-items: baseline; gap: 8px; }
+.cst-tray-h b { font: 500 14px var(--ui); color: var(--text); }
+.cst-tray-h span { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cst-tray-h button { margin-left: auto; border: 0; background: none; color: var(--muted); font: 500 12px var(--ui); cursor: pointer; padding: 2px 4px; border-radius: 6px; }
+.cst-tray-h button:hover { color: var(--text); }
+.cst-tray-th { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cst-tray-th button { width: 36px; height: 36px; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: var(--surface-2); cursor: pointer; display: grid; place-items: center; }
+.cst-tray-th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cst-tray-th i { font-style: normal; font: 500 13px var(--ui); color: var(--muted); }
+.cst-tray-th em { font-style: normal; font-size: 12px; color: var(--muted); }
+.cst-tray-a { display: flex; gap: 6px; flex-wrap: wrap; }
+.cst-tray-a .cst-open, .cst-tray-a .cst-ghost { height: 32px; padding: 0 12px; font-size: 12.5px; }
+/* over the map, notes and the picked tray sit above the bottom bar, never on it (Tester, 1 Dec) */
+body:has(#cst:not([hidden])) .toast { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
+.cst-tray { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
 /* ---- category card: tinted with its pictures' colour */
 .taghead { background: radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--tint, transparent) 30%, transparent), transparent 62%), linear-gradient(135deg, var(--surface-2), var(--surface) 70%); border-color: color-mix(in srgb, var(--tint, var(--line)) 26%, var(--line)); transition: background .4s ease; }
 .taghead .th-kicker { color: color-mix(in srgb, var(--tint, var(--muted)) 55%, var(--muted)); }
@@ -3510,6 +3531,7 @@ body.pj-listmode #cv-vp, body.pj-listmode .cv-bar, body.pj-listmode .cv-top, bod
   <div class="cst-focus" id="cst-focus" hidden></div>
   <div class="cst-chips" id="cst-chips" role="toolbar" aria-label="Show only"><button type="button" data-kind="" aria-pressed="true">All</button><button type="button" data-kind="video" aria-pressed="false">Videos</button><button type="button" data-kind="image" aria-pressed="false">Images</button><button type="button" data-kind="note" aria-pressed="false">Notes</button><i aria-hidden="true"></i><button type="button" data-shape="9:16" aria-pressed="false">9:16</button><button type="button" data-shape="16:9" aria-pressed="false">16:9</button><button type="button" data-shape="4:5" aria-pressed="false">4:5</button><button type="button" data-shape="1:1" aria-pressed="false">1:1</button></div>
   <div class="cst-empty" id="cst-empty" hidden></div>
+  <div class="cst-tray" id="cst-tray" hidden aria-label="Picked references"></div>
   <div class="cst-intro" id="cst-intro" hidden role="note"><b>Your library as a map</b><span>Each card is a reference. Ones that look or read alike sit close together, and lines join the most alike.</span><span>Click a card to follow its thread · click a cluster's name to fly in.</span><button type="button">Got it</button></div>
   <div class="cst-hint" id="cst-hint"><span class="mouse">Drag to move · Pinch or wheel to zoom · Click a reference to follow its threads</span><span class="touch">Drag to move · Pinch to zoom · Tap a reference to follow its threads</span></div>
 </div>
@@ -13190,6 +13212,20 @@ function cstDraw() {
     return
   }
   const R = cstRings(), rank = n => !R ? 0 : n === R.lit ? 3 : R.one.has(n) ? 2 : R.two.has(n) ? 1 : 0
+  // the clicked card is big now: its close matches are drawn pushed out to just beyond it, so none hides behind it and
+  // all stay clickable (this frame only: the map itself doesn't move; clicks use the same drawn spots)
+  if (R && CST.focus) {
+    const L = R.lit, lw = L.ps * CST.ck * L.s, lh = lw * L.h
+    for (const q of R.one) {
+      if (q === L || q.px == null) continue
+      const qw = q.ps * CST.ck * q.s, qh = qw * q.h
+      let dx = q.px - L.px, dy = q.py - L.py
+      if (!dx && !dy) dx = 1
+      const need = Math.min((lw + qw) / 2 / Math.abs(dx || 1e-6), (lh + qh) / 2 / Math.abs(dy || 1e-6)) // (how far along this direction the two edges stop touching)
+      const gap = 1 + 18 / Math.max(1, Math.hypot(dx, dy))
+      if (need * gap > 1) { q.px = L.px + dx * need * gap; q.py = L.py + dy * need * gap }
+    }
+  }
   const dim = n => (M && !M.has(n.id) ? .1 : 1) * (!R ? 1 : R.one.has(n) ? 1 : R.two.has(n) ? .5 : CST.focus ? .14 : .35)
   // lines: grouped by strength so thousands draw in a few strokes; a cluster's own lines take its colour
   const buckets = new Map()
@@ -13221,7 +13257,11 @@ function cstDraw() {
   const vis = ns.filter(n => n.vis)
   if (R) vis.sort((a, b) => rank(a) - rank(b))
   for (const n of vis) {
-    const want = n === CST.hover ? 1.12 : n === CST.focus ? 1.08 : 1
+    // the card you clicked grows to a readable size, and its closest matches with it (1 Dec: it was ~35 px on screen)
+    const base = Math.max(1, n.ps * CST.ck)
+    const want = CST.focus && n === CST.focus ? Math.max(1.08, Math.min(8, 220 / base))
+      : CST.focus && R && R.one.has(n) ? Math.max(1, Math.min(5, 120 / base))
+      : n === CST.hover ? 1.12 : 1
     n.s += (want - n.s) * .25
     if (Math.abs(want - n.s) > .003) CST.dirty = true // (still growing or shrinking: another frame)
     const w = n.ps * n.s * CST.ck, h = w * n.h, a = dim(n)
@@ -13239,12 +13279,34 @@ function cstDraw() {
       g.fillStyle = 'rgba(10,10,9,.62)'; g.beginPath(); g.arc(cx, cy, rr, 0, Math.PI * 2); g.fill()
       g.fillStyle = '#fff'; g.beginPath(); g.moveTo(cx - rr * .3, cy - rr * .45); g.lineTo(cx + rr * .5, cy); g.lineTo(cx - rr * .3, cy + rr * .45); g.closePath(); g.fill()
     }
+    if (CST.pins && CST.pins.length && CST.pins.includes(n.id) && w >= 6) { // picked: a small warm dot in its corner
+      const pr = Math.min(7, Math.max(3, w * .07)); g.globalAlpha = 1
+      g.fillStyle = '#ffb45e'; g.beginPath(); g.arc(n.px - w / 2 + pr + 2, n.py - h / 2 + pr + 2, pr, 0, Math.PI * 2); g.fill()
+      g.strokeStyle = 'rgba(10,10,9,.7)'; g.lineWidth = 1.2; g.stroke()
+    }
     if ((M && M.has(n.id)) || n === CST.hover || n === CST.focus) {
       // a Figma-style edge (Rohit, 30 Nov: "thick and not Figma like"): a thin blue line right on the picture's edge,
       // 1.5 px for the open one, 1 px for hover and matches
       const lw = n === CST.focus ? 1.5 : 1
       g.globalAlpha = n === CST.focus || n === CST.hover ? 1 : .75 * a; g.strokeStyle = '#0d99ff'; g.lineWidth = lw
       g.beginPath(); g.roundRect(n.px - w / 2 - lw / 2, n.py - h / 2 - lw / 2, w + lw, h + lw, w * .06 + lw / 2); g.stroke() // (the pictures' own 6% corners)
+    }
+  }
+  // why each lit thread is there: a few words just outside the clicked card (shared tag, same creator, same colours, alike).
+  // When every thread has the same reason it's said once, in the bar, instead of on every line.
+  if (R && CST.focus) {
+    const L = R.lit, all = L.nb.slice(0, 8).map(j => ns[j]).filter(Boolean), allWhys = cstWhys(L)
+    const nbs = all.filter(q => q.vis), whys = all.map((q, i) => q.vis ? allWhys[i] : null).filter(t => t !== null)
+    if (new Set(allWhys).size > 1) { // (the same list the bar uses: either the lines say it, or the bar does)
+      const fw = L.ps * CST.ck * L.s, fh = fw * L.h
+      g.font = `500 11.5px ${C.font}`; g.textAlign = 'center'; g.textBaseline = 'middle'
+      nbs.forEach((q, i) => {
+        const t = whys[i], dx = q.px - L.px, dy = q.py - L.py, d = Math.hypot(dx, dy) || 1
+        const k = Math.min(dx ? (fw / 2 + 22) / Math.abs(dx) : 1e9, dy ? (fh / 2 + 16) / Math.abs(dy) : 1e9, .8)
+        const mx = L.px + dx * k, my = L.py + dy * k, tw = g.measureText(t).width + 14
+        g.globalAlpha = .94; g.fillStyle = C.bg; g.beginPath(); g.roundRect(mx - tw / 2, my - 10, tw, 20, 10); g.fill()
+        g.globalAlpha = 1; g.fillStyle = C.accent; g.fillText(t, mx, my + .5)
+      })
     }
   }
   // cluster names
@@ -15797,5 +15859,82 @@ function orderSections() {
 }
 const drawItemBase = drawItem
 drawItem = function (id) { drawItemBase(id); if (CV.items.get(id)?.type === 'section') orderSections() }
+// ======== Constellation, part 2 (1 Dec): collect while you browse, and a bigger look at what you clicked ========
+// (Tester, 1 Dec: "you can only look, not collect"; "the card you clicked is ~35 px, you can't see what you chose")
+
+// ---- collect: Add to project right in the bar, and a pin that drops references into a tray. The tray adds them all to a
+// project, or makes a new project from them, in one click. Boards live inside projects, so a project is where things go.
+CST.pins = []
+const cstPinned = id => CST.pins.includes(id)
+function cstPin(id) {
+  if (!S.canWrite) return
+  const i = CST.pins.indexOf(id)
+  if (i >= 0) CST.pins.splice(i, 1); else CST.pins.push(id)
+  CST.dirty = true
+  cstTray(); cstFocusBar()
+}
+function cstTray() {
+  const t = $('#cst-tray'); if (!t) return
+  const pins = CST.pins.map(id => byId(id)).filter(Boolean)
+  CST.pins = pins.map(r => r.id)
+  if (!CST.on || !pins.length) { t.hidden = true; return }
+  const th = r => r.image ? `<img alt="" src="${esc(wallSrc(r))}"${focusAttr(r)}>` : `<i>${esc(shortTitle(r).slice(0, 1))}</i>`
+  t.innerHTML = `<div class="cst-tray-h"><b>Picked</b><span>${pins.length}</span><button type="button" data-tray="clear" title="Unpick all">Clear</button></div>` +
+    `<div class="cst-tray-th">${pins.slice(-12).map(r => `<button type="button" data-tray-id="${esc(r.id)}" title="${esc(shortTitle(r).slice(0, 80))}">${th(r)}</button>`).join('')}${pins.length > 12 ? `<em>+${pins.length - 12}</em>` : ''}</div>` +
+    `<div class="cst-tray-a"><button type="button" class="cst-open" data-tray="new">New project from these</button><button type="button" class="cst-ghost" data-tray="add">Add to a project…</button></div>`
+  t.hidden = false
+}
+$('#cst-tray').addEventListener('click', async e => {
+  const thumb = e.target.closest('[data-tray-id]')
+  if (thumb) { const n = CST.byId.get(thumb.dataset.trayId); if (n) cstFocus(n); return }
+  const act = e.target.closest('[data-tray]')?.dataset.tray; if (!act) return
+  if (act === 'clear') { CST.pins = []; CST.dirty = true; cstTray(); cstFocusBar(); return }
+  if (act === 'add') { openProjMenu([...CST.pins], e.target.closest('button').getBoundingClientRect(), () => { CST.pins = []; CST.dirty = true; cstTray(); cstFocusBar() }); return } // (added: the tray empties, as New project does)
+  if (act === 'new') {
+    const ids = [...CST.pins]
+    const id = await createProject(`From the map, ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`, ids)
+    if (!id) return
+    CST.pins = []; CST.dirty = true; cstTray(); cstFocusBar()
+    toast(`New project with ${plural(ids.length, 'reference')}`, { label: 'Open', run: () => { closeTop(); openProject(id) } })
+  }
+})
+// the bar gets Pick and Add to project beside Open
+const cstFocusBarBase = cstFocusBar
+cstFocusBar = function () {
+  cstFocusBarBase()
+  const bar = $('#cst-focus'), n = CST.focus
+  if (bar.hidden || !n) return
+  const sub = bar.querySelector('.cst-tx span'), whys = cstWhys(n)
+  if (sub && whys.length && new Set(whys).size === 1) sub.textContent += whys.length === 1 ? ` · ${whys[0]}` : ` · all ${whys[0]}` // (one shared reason: said once here, not on every thread)
+  if (!S.canWrite) return
+  const on = cstPinned(n.id)
+  bar.querySelector('[data-open]')?.insertAdjacentHTML('beforebegin',
+    `<button type="button" class="cst-ghost cst-pinbtn${on ? ' on' : ''}" data-pin aria-pressed="${on}" title="${on ? 'Unpick' : 'Pick it, to add several to a project at once'}">${on ? 'Picked' : 'Pick'}</button>` +
+    `<button type="button" class="cst-ghost" data-addproj title="Add to a project">Add to project</button>`)
+}
+$('#cst-focus').addEventListener('click', e => {
+  if (e.target.closest('[data-pin]')) { if (CST.focus) cstPin(CST.focus.id); return }
+  if (e.target.closest('[data-addproj]')) { if (CST.focus) openProjMenu([CST.focus.id], e.target.closest('button').getBoundingClientRect()); return }
+}, true)
+const cstCloseBase2 = cstClose
+cstClose = function () { cstCloseBase2(); const t = $('#cst-tray'); if (t) t.hidden = true }
+const cstOpenBase2 = cstOpen
+cstOpen = function (id) { cstOpenBase2(id); cstTray() }
+
+// ---- why two references are joined: a few words on each lit thread (shared tag, same creator, same colours, or alike)
+function cstWhy(a, b) {
+  const ta = new Set((a.tags || []).map(t => String(t).toLowerCase())), tb = (b.tags || []).map(t => String(t).toLowerCase())
+  const tag = tb.find(t => ta.has(t)); if (tag) return '#' + tag.replace(/^#/, '')
+  const ca = creatorKey(a), cb = creatorKey(b)
+  if (ca && ca === cb) return 'same creator'
+  const pa = palOf(a)[0], pb = palOf(b)[0]
+  if (pa && pb) { const x = hexRgb(pa), y = hexRgb(pb); if (Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]) < 48) return 'same colours' }
+  return 'looks alike'
+}
+// the reasons for a card's lit threads, worked out fresh each time (tags and colours change on the same reference: no cache)
+const cstWhys = n => n.nb.slice(0, 8).map(j => CST.nodes[j]).filter(Boolean).map(q => { const t = cstWhy(n.r, q.r); return t.length > 22 ? t.slice(0, 21) + '…' : t })
+// deleted or changed references: the tray follows the map whenever the map takes in the library again
+const cstSyncBase2 = cstSync
+cstSync = function (...a) { const out = cstSyncBase2.apply(this, a); if (CST.on && CST.pins && CST.pins.length) cstTray(); return out }
 </script>
 </body></html>
