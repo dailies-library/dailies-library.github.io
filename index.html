@@ -1947,8 +1947,8 @@ body.notes-mode .top { border-bottom-color: var(--line-2); }
 .wh-h svg { width: 17px; height: 17px; flex: none; }
 .wh-h b { color: var(--text); font-weight: 500; }
 .wh-h .linkbtn { margin-left: auto; }
-.wh-row { display: grid; grid-auto-flow: column; grid-auto-columns: 168px; gap: 10px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 6px; scroll-snap-type: x proximity; }
-.wh-row .wr { margin: 0; height: 210px; scroll-snap-align: start; animation-delay: 0ms; }
+.wh-row { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 6px; scroll-snap-type: x proximity; }
+.wh-row .wr { flex: none; width: 168px; margin: 0; height: 210px; scroll-snap-align: start; animation-delay: 0ms; } /* (each tile's width comes from its picture's shape) */
 .wh-row .wr img { width: 100%; height: 100%; object-fit: cover; }
 .wh-wait { display: grid; grid-auto-flow: column; grid-auto-columns: 168px; gap: 10px; overflow: hidden; }
 .wh-wait i { height: 210px; border-radius: 12px; background: var(--surface-2); animation: whpulse 1.2s ease-in-out infinite alternate; }
@@ -1956,10 +1956,14 @@ body.notes-mode .top { border-bottom-color: var(--line-2); }
 .wh-note { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
 .wh-note a { color: inherit; text-decoration: underline; }
 @media (prefers-reduced-motion: reduce) { .wh-wait i { animation: none; } }
-.wh-row.wide, .wh-wait.wide { grid-auto-columns: 280px; }
-.wh-row.wide .wr, .wh-wait.wide i { height: 158px; }
+.wh-wait.wide { grid-auto-columns: 280px; }
+.wh-row.wide .wr { width: 280px; height: 158px; } .wh-wait.wide i { height: 158px; } /* (videos: 16:9) */
 .wh-row.fresh .wr { animation: cardin .32s cubic-bezier(.23, 1, .32, 1) backwards; }
 .wh-row.fresh .wr:nth-child(2) { animation-delay: 30ms; } .wh-row.fresh .wr:nth-child(3) { animation-delay: 60ms; } .wh-row.fresh .wr:nth-child(4) { animation-delay: 90ms; } .wh-row.fresh .wr:nth-child(n+5) { animation-delay: 120ms; }
+.wh-away { margin: 2px 0 10px; font-size: 13px; color: var(--muted); }
+.wh-away .linkbtn { font-size: 13px; }
+.wh-h .narrow { display: none; }
+@media (max-width: 560px) { .wh-h .wide { display: none; } .wh-h .narrow { display: inline; } .wh-row .wr { max-width: 240px; } }
 /* ---- Notes: Apple Notes-ish, a list on the left and a page on the right */
 /* notes sit on a warm desk: the open note is a sheet of graphite paper with a little grain, not the black wall */
 #notes-view { --nt-accent: #f5c542; --desk: #161511; --paper: #25231e; --paper-edge: rgba(255, 236, 190, .1); --ink: #f1ebdf; --ink-soft: #aea795; --side: #1c1b17;
@@ -9928,7 +9932,8 @@ function showView(v) {
 // without it the same words open that place in a new tab.
 const WEB_SEARCH = false // whole-web search is switched off for now (the Web button and the "The web" chips); Pinterest and YouTube search stay. Set true to bring it back.
 const WEB_SCOPES = [['web', 'The web', 'web'], ['pinterest', 'Pinterest', 'pinterest'], ['youtube', 'YouTube', 'youtube']].filter(([k]) => WEB_SEARCH || k !== 'web')
-const WEB_TAB_URL = { web: q => 'https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(q), pinterest: q => 'https://www.pinterest.com/search/pins/?q=' + encodeURIComponent(q), youtube: q => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q) }
+const WEB_TAB_URL = { web: q => 'https://www.google.com/search?tbm=isch&q=' + encodeURIComponent(q), pinterest: q => 'https://www.pinterest.com/search/pins/?q=' + encodeURIComponent(q), youtube: q => 'https://www.youtube.com/results?search_query=' + encodeURIComponent(q),
+  cosmos: q => 'https://www.cosmos.so/search/elements/' + encodeURIComponent(q), filmgrab: q => 'https://film-grab.com/?s=' + encodeURIComponent(q), openverse: q => 'https://openverse.org/search/image?q=' + encodeURIComponent(q), wikimedia: q => 'https://commons.wikimedia.org/w/index.php?title=Special:MediaSearch&type=image&search=' + encodeURIComponent(q) }
 const searchReady = () => S.inboxOpen && slidesReady() // (1.21 added search)
 const webOn = () => document.body.classList.contains('web-mode')
 const W = { scope: WEB_SCOPES[0][0], q: '', results: [], next: null, busy: false, token: 0 }
@@ -10006,9 +10011,10 @@ async function saveWebResult(r, card, b) {
   b.disabled = true
   try {
     let blob = r.blob
-    if (r.id.startsWith('w:') || r.id.startsWith('p:')) { const big = await pickFull(r.id); if (big) blob = new Blob([b64bytes(big)], { type: 'image/jpeg' }) } // the large version, only now that you want it
-    const web = r.id.startsWith('w:')
-    const done = await saveRef({ url: r.url, image: blob, extra: { title: r.title.slice(0, 300), ...(r.sub ? { author: r.sub.slice(0, 200) } : {}), ...(web ? { key: webKey(r), kind: 'image', still: true } : {}) } })
+    if (/^[wpcf]:/.test(r.id)) { const big = await pickFull(r.id); if (big) blob = new Blob([b64bytes(big)], { type: 'image/jpeg' }) } // the large version, only now that you want it (through the extension)
+    if (r.open) blob = await openPicture(r) // Openverse / Wikimedia: straight from their open picture servers; none if they won't hand it over
+    const web = r.id.startsWith('w:'), still = web || r.open || r.id.startsWith('f:')
+    const done = await saveRef({ url: r.url, image: blob || null, extra: { title: r.title.slice(0, 300), ...(r.sub ? { author: r.sub.slice(0, 200) } : {}), ...(r.license ? { caption: r.license.slice(0, 300) } : {}), ...(still ? { key: webKey(r), kind: 'image', still: true } : {}) } })
     card.classList.add('saved'); b.querySelector('path').setAttribute('d', 'm5 12.5 4.5 4.5L19 7.5')
     if (!card.querySelector('.wbadge')) card.insertAdjacentHTML('afterbegin', '<span class="wbadge">In library</span>')
     toast(done.dup ? 'Already in your library' : 'Saved', { label: 'View', run: () => openDetail(done.id) })
@@ -10019,11 +10025,42 @@ async function saveWebResult(r, card, b) {
 // With the Chrome extension (a computer): when your library has little or nothing for the words, Dailies looks outside by itself
 // and shows the top results from each place right under yours, ready to save. A few at a time, only once you've stopped typing,
 // and each search is remembered for the visit, so going back and forth costs nothing.
-const SUGGEST_FROM = [['pinterest', 'Pinterest'], ['youtube', 'YouTube']] // more places join here as the extension learns them
+// Places searched under a thin library result, one row each. 'ext' ones go through the Chrome extension (a computer); 'open'
+// ones are open picture libraries that welcome searching from any page, so they work on phones too, with no extension.
+// Only the typed words leave Dailies; no sign-ins, no cookies (30 Nov: each place's own rules checked).
+// (Wikimedia Commons was tried and left out on 30 Nov: its search has no adult-content filter. Openverse covers its pictures, filtered.)
+// (Cosmos is a link, not a row: Chrome's connection to its picture server was too slow for previews on 30 Nov, 0-2 of 10 arriving)
+const SUGGEST_FROM = [['pinterest', 'Pinterest', 'ext'], ['youtube', 'YouTube', 'ext'], ['filmgrab', 'FILMGRAB', 'ext'], ['openverse', 'Openverse', 'open'], ['cosmos', 'Cosmos', 'link']]
+const SRC_IC = { cosmos: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2" fill="currentColor" stroke="none"/><ellipse cx="12" cy="12" rx="9.5" ry="4.2" transform="rotate(-24 12 12)"/></svg>',
+  filmgrab: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/></svg>',
+  openverse: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="9" cy="12" r="5.5"/><circle cx="16.5" cy="12" r="4"/></svg>',
+  wikimedia: '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><path d="M6.5 8.5l3 8 2.5-6 2.5 6 3-8"/></svg>' }
+const srcIc = k => SRC_IC[k] || tabGlyph(k)
+const sugReach = via => via === 'open' || (via === 'ext' && searchReady() && !mqPhone.matches) // can this place be searched from here? ('link': always opens in a tab)
+const httpsOnly = u => { try { const x = new URL(u); return x.protocol === 'https:' ? x.href : '' } catch { return '' } }
+const strip = h => String(h || '').replace(/<[^>]*>/g, ' ').replace(/&[a-z#0-9]+;/gi, ' ').replace(/\s+/g, ' ').trim()
+// the open libraries, asked straight from the page (they allow it from any website)
+async function openSearch(k, q) {
+  const get = async u => { const r = await fetch(u, { referrerPolicy: 'no-referrer', credentials: 'omit', signal: AbortSignal.timeout(9000) }); if (!r.ok) throw new Error(r.status); return r.json() }
+  if (k === 'openverse') {
+    const j = await get(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(q)}&page_size=12&mature=false`)
+    return (j.results || []).filter(x => httpsOnly(x.thumbnail) && httpsOnly(x.foreign_landing_url)).map(x => ({ id: 'o:' + x.id, open: true, title: strip(x.title).slice(0, 200) || 'Openverse', sub: [strip(x.creator), x.source && String(x.source).replace(/_/g, ' ')].filter(Boolean).join(' · ').slice(0, 120), url: httpsOnly(x.foreign_landing_url), src: httpsOnly(x.thumbnail), full: httpsOnly(x.url), w: x.width || null, h: x.height || null, license: `${(x.license || '').toUpperCase()} ${x.license_version || ''}`.trim() + (x.license_url ? ' · ' + x.license_url : '') }))
+  }
+  const j = await get(`https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(q)}&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=480&format=json&origin=*`)
+  return Object.values((j.query && j.query.pages) || {}).sort((a, b) => (a.index || 0) - (b.index || 0)).map(p => [p, p.imageinfo && p.imageinfo[0]]).filter(([, ii]) => ii && /^image\/(jpeg|png|webp|gif)$/.test(ii.mime) && ii.thumburl)
+    .map(([p, ii]) => { const m = ii.extmetadata || {}, lic = strip(m.LicenseShortName && m.LicenseShortName.value); return { id: 'm:' + p.pageid, open: true, title: strip(m.ObjectName && m.ObjectName.value || p.title.replace(/^File:/, '').replace(/\.[a-z]+$/i, '')).slice(0, 200), sub: [strip(m.Artist && m.Artist.value).slice(0, 80), 'Wikimedia Commons'].filter(Boolean).join(' · '), url: ii.descriptionurl, src: ii.thumburl, full: ii.thumburl.replace(/\/\d+px-/, '/1600px-'), w: ii.width, h: ii.height, license: lic ? lic + ' · Wikimedia Commons' : 'Wikimedia Commons' } })
+}
+// saving one of theirs: their picture servers hand pictures to any page, so it's fetched here (the large one, else the small one)
+async function openPicture(r) {
+  for (const u of [r.full, r.src].filter(Boolean)) {
+    try { const res = await fetch(u, { referrerPolicy: 'no-referrer', credentials: 'omit', signal: AbortSignal.timeout(15000) }); if (res.ok) { const b = await res.blob(); if (/^image\//.test(b.type) && b.size < 20e6) return b } } catch { /* the next one */ }
+  }
+  return null // (no picture: it's saved as a link, and its picture arrives later the usual way)
+}
 const SUG = { q: '', timer: 0, cache: new Map() } // cache: 'scope|words' → { pending } or { results, failed }
 const sugKey = (k, q) => k + '|' + q.toLowerCase()
-const sugOn = () => searchReady() && !mqPhone.matches
-const sugFree = v => { for (const r of (v && v.results) || []) URL.revokeObjectURL(r.src) }
+const sugOn = () => SUGGEST_FROM.some(([, , via]) => sugReach(via))
+const sugFree = v => { for (const r of (v && v.results) || []) if (String(r.src).startsWith('blob:')) URL.revokeObjectURL(r.src) }
 const sugOnlyWords = () => S.source === 'all' && !S.board && !S.via && !S.tag && !S.kind && !S.type && !S.fmt && !S.motion && !S.creator && !S.color && !S.newOnly && !S.unsorted
 function sugGet(key) { const v = SUG.cache.get(key); if (v) { SUG.cache.delete(key); SUG.cache.set(key, v) } return v } // (looking at a search keeps it fresh)
 function sugRemember(key, val) {
@@ -10037,13 +10074,15 @@ function sugRemember(key, val) {
   }
 }
 function sugFetch(q) {
-  for (const [k] of SUGGEST_FROM) {
+  for (const [k, , via] of SUGGEST_FROM) {
+    if (!sugReach(via)) continue
     const key = sugKey(k, q)
     if (SUG.cache.has(key)) continue // already found, or on its way
     SUG.cache.set(key, { pending: true })
-    webCall(k, q, k === 'pinterest' ? null : 0).then(r => {
-      const results = r ? (r.results || []).slice(0, 10).map(x => { const blob = new Blob([b64bytes(x.thumb)], { type: 'image/jpeg' }), y = { ...x, blob, src: URL.createObjectURL(blob) }; delete y.thumb; return y }) : []
-      sugRemember(key, { results, failed: !r })
+    const ask = via === 'open' ? openSearch(k, q).then(results => ({ results }), () => null) : webCall(k, q, k === 'pinterest' ? null : 0)
+    ask.then(r => {
+      const results = !r ? [] : via === 'open' ? (r.results || []).slice(0, 12) : (r.results || []).slice(0, 10).map(x => { const blob = new Blob([b64bytes(x.thumb)], { type: 'image/jpeg' }), y = { ...x, blob, src: URL.createObjectURL(blob) }; delete y.thumb; return y })
+      sugRemember(key, { results, failed: !r || (via !== 'open' && r.found > 0 && !results.length) }) // (found some, but none of their previews loaded: say it couldn't reach them)
       if (SUG.q.toLowerCase() === q.toLowerCase()) sugSection(k, SUG.q) // only that place's row changes: the other keeps its scroll and focus (SUG.q: the words as typed now, capitals and all)
     })
   }
@@ -10059,22 +10098,26 @@ function sugSection(k, q) {
   const h = $('#webhint'), sec = h.querySelector(`.wh-src[data-src="${k}"]`)
   if (h.hidden || !sec || h.dataset.q !== q) return
   const name = SUGGEST_FROM.find(x => x[0] === k)[1], c = SUG.cache.get(sugKey(k, q))
-  const tile = r => `<div class="wr wh-t${sugSaved(r) ? ' saved' : ''}" data-wid="${esc(r.id)}" data-wscope="${k}"><img alt="" src="${r.src}">${sugSaved(r) ? '<span class="wbadge">In library</span>' : ''}<a class="wopen" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" aria-label="Open the original" title="Open the original"><svg viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></svg></a>${S.canWrite ? `<button type="button" class="wadd" data-wsave aria-label="Save to your library" title="Save to your library"><svg viewBox="0 0 24 24"><path d="${sugSaved(r) ? 'm5 12.5 4.5 4.5L19 7.5' : 'M12 5v14M5 12h14'}"/></svg></button>` : ''}<div class="wt"><b>${esc(r.title)}</b><span>${esc(r.sub || '')}</span></div></div>`
+  // each picture at its own shape: a pin as tall or wide as it really is (the row's height stays the same), a video 16:9
+  const tw = r => k === 'youtube' ? 0 : r.w > 0 && r.h > 0 ? Math.round(Math.min(360, Math.max(118, 210 * r.w / r.h))) : 158
+  const tile = r => `<div class="wr wh-t${sugSaved(r) ? ' saved' : ''}" data-wid="${esc(r.id)}" data-wscope="${k}"${tw(r) ? ` style="width:${tw(r)}px"` : ''}><img alt="" src="${esc(r.src)}"${r.open ? ` referrerpolicy="no-referrer" loading="lazy" decoding="async" data-full="${esc(r.full || '')}"` : ''}>${sugSaved(r) ? '<span class="wbadge">In library</span>' : ''}<a class="wopen" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" aria-label="Open the original" title="Open the original"><svg viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></svg></a>${S.canWrite ? `<button type="button" class="wadd" data-wsave aria-label="Save to your library" title="Save to your library"><svg viewBox="0 0 24 24"><path d="${sugSaved(r) ? 'm5 12.5 4.5 4.5L19 7.5' : 'M12 5v14M5 12h14'}"/></svg></button>` : ''}<div class="wt"><b>${esc(r.title)}</b><span>${esc(r.sub || '')}</span></div></div>`
   const shape = k === 'youtube' ? ' wide' : '' // (videos are 16:9: a wide tile crops away their black bars)
   const body = !c || c.pending ? `<div class="wh-wait${shape}">${Array.from({ length: 6 }, () => '<i></i>').join('')}</div>`
     : c.failed ? `<p class="wh-note">Couldn’t reach ${name}. <a href="${esc(WEB_TAB_URL[k](q))}" target="_blank" rel="noopener noreferrer">Open it in a tab</a></p>`
     : !c.results.length ? `<p class="wh-note">Nothing on ${name} for these words.</p>`
     : `<div class="wh-row${shape}">${c.results.map(tile).join('')}</div>`
-  sec.innerHTML = `<div class="wh-h">${tabGlyph(k)}<b>${name}</b>${c && c.results && c.results.length ? `<button type="button" class="linkbtn" data-hint="${k}">See more on ${name}</button>` : ''}</div>${body}`
+  sec.innerHTML = `<div class="wh-h">${srcIc(k)}<b>${name}</b>${c && c.results && c.results.length ? `<button type="button" class="linkbtn" data-hint="${k}"><span class="wide">See more on ${name}</span><span class="narrow">More</span></button>` : ''}</div>${body}`
   if (c && c.results && c.results.length) sec.querySelector('.wh-row').classList.add('fresh')
 }
 function renderSuggest(q) { // the frame once per words; each place fills its own row as it answers
   const h = $('#webhint')
   if (h.hidden || h.dataset.q !== q) return
   h.classList.add('rich')
-  h.innerHTML = '<div class="wh-head"></div>' + SUGGEST_FROM.map(([k]) => `<section class="wh-src" data-src="${k}"></section>`).join('')
+  const here = SUGGEST_FROM.filter(([, , via]) => sugReach(via)), away = SUGGEST_FROM.filter(([, , via]) => !sugReach(via))
+  h.innerHTML = '<div class="wh-head"></div>' + here.map(([k]) => `<section class="wh-src" data-src="${k}"></section>`).join('') +
+    (away.length ? `<p class="wh-away">Also on ${away.map(([k, name]) => `<button type="button" class="linkbtn" data-hint="${k}">${name}</button>`).join(' · ')}</p>` : '') // (a phone, or no extension: these open in a tab)
   sugHead(q)
-  for (const [k] of SUGGEST_FROM) { sugGet(sugKey(k, q)); sugSection(k, q) }
+  for (const [k] of here) { sugGet(sugKey(k, q)); sugSection(k, q) }
 }
 function syncWebHint() {
   const h = $('#webhint'), q = (S.q || '').trim()
@@ -10105,8 +10148,17 @@ $('#webhint').addEventListener('click', e => {
     Promise.resolve(saveWebResult(c && c.results && c.results.find(x => x.id === card.dataset.wid), card, sv)).then(() => { requestAnimationFrame(hold); setTimeout(hold, 350) })
     return
   }
-  const b = e.target.closest('[data-hint]'); if (b) startWebSearch(b.dataset.hint, S.q)
+  const b = e.target.closest('[data-hint]'); if (!b) return
+  const k = b.dataset.hint
+  if (WEB_SCOPES.some(([w]) => w === k) && searchReady()) startWebSearch(k, S.q); else if (WEB_TAB_URL[k]) openInTab(WEB_TAB_URL[k](S.q)) // (Pinterest and YouTube open the big search page; the others, and any without the extension, their own site)
 })
+
+// an open library's small preview that doesn't load: its large picture instead, else the tile goes
+$('#webhint').addEventListener('error', e => {
+  const im = e.target
+  if (!(im instanceof HTMLImageElement) || !im.closest('.wh-t')) return
+  if (im.dataset.full && im.src !== im.dataset.full) { im.src = im.dataset.full; im.dataset.full = '' } else im.closest('.wh-t').remove()
+}, true)
 // ---- the Websites page: every website you saved, with its preview
 const sitesOn = () => document.body.classList.contains('sites-mode')
 // ---- Websites: categories
