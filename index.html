@@ -2505,6 +2505,27 @@ body.selecting .fab { display: none !important; }
 .cst-tx span { overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 420px) { .cst-trail button:nth-last-of-type(n+3), .cst-trail > span:nth-last-of-type(n+3) { display: none; } .cst-focus { gap: 8px; } .cst-tx b { max-width: 120px; } }
 .simgrid .sim-none { grid-column: 1 / -1; margin: 0; font: 400 12.5px var(--ui); color: var(--muted); }
+/* quick fixes (1 Dec): "Show all" says what it does; a real "nothing matches" note; a first-time note on what the map means */
+.cst-btn.cst-fitbtn { width: auto; padding: 0 12px 0 10px; gap: 7px; display: inline-flex; align-items: center; font: 500 13px var(--ui); }
+.cst-empty { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); z-index: 3; display: grid; justify-items: center; gap: 6px; padding: 20px 24px; border-radius: 14px; background: var(--raised); border: 1px solid var(--line-2); box-shadow: var(--shadow); text-align: center; max-width: 340px; }
+.cst-empty[hidden] { display: none; }
+.cst-empty b { font: 500 15px var(--ui); color: var(--text); }
+.cst-empty span { font-size: 13px; color: var(--muted); }
+.cst-empty button { margin-top: 6px; height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-2); background: none; color: var(--text); font: 500 13px var(--ui); cursor: pointer; }
+.cst-empty button:hover { background: var(--surface-2); }
+.cst-intro { position: absolute; left: 20px; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); z-index: 4; width: 300px; display: grid; gap: 6px; padding: 16px 16px 14px; border-radius: 14px; background: var(--raised); border: 1px solid var(--line-2); box-shadow: var(--shadow); animation: cstIn .45s var(--ease-out, cubic-bezier(.23, 1, .32, 1)) .6s backwards; }
+.cst-intro[hidden] { display: none; }
+.cst-intro b { font: 500 14.5px var(--ui); color: var(--text); }
+.cst-intro span { font-size: 13px; line-height: 1.45; color: var(--muted); }
+.cst-intro button { justify-self: start; margin-top: 6px; height: 32px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--text); color: var(--bg); font: 500 13px var(--ui); cursor: pointer; }
+@keyframes cstIn { from { opacity: 0; translate: 0 8px; } }
+@media (prefers-reduced-motion: reduce) { .cst-intro { animation: none; } }
+/* type and shape chips under the top bar (1 Dec) */
+.cst-chips { position: absolute; left: 18px; top: 64px; z-index: 2; display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: 999px; background: color-mix(in srgb, var(--raised) 88%, transparent); border: 1px solid var(--line-2); backdrop-filter: blur(8px); }
+.cst-chips button { height: 28px; padding: 0 11px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: 500 12.5px var(--ui); font-variant-numeric: tabular-nums; cursor: pointer; transition: background-color .15s ease, color .15s ease; }
+.cst-chips button:hover { color: var(--text); }
+.cst-chips button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+.cst-chips i { width: 1px; align-self: stretch; margin: 5px 3px; background: var(--line-2); }
 /* ---- category card: tinted with its pictures' colour */
 .taghead { background: radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--tint, transparent) 30%, transparent), transparent 62%), linear-gradient(135deg, var(--surface-2), var(--surface) 70%); border-color: color-mix(in srgb, var(--tint, var(--line)) 26%, var(--line)); transition: background .4s ease; }
 .taghead .th-kicker { color: color-mix(in srgb, var(--tint, var(--muted)) 55%, var(--muted)); }
@@ -3482,11 +3503,14 @@ body.pj-listmode #cv-vp, body.pj-listmode .cv-bar, body.pj-listmode .cv-top, bod
   <div class="cst-top">
     <div class="cst-title"><b>Constellation</b><span id="cst-n"></span></div>
     <label class="cst-q"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="cst-q" type="search" placeholder="Find on the map…" autocomplete="off" aria-label="Find on the map"></label>
-    <button type="button" class="cst-btn" id="cst-fit" aria-label="Show everything" title="Show everything"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <button type="button" class="cst-btn cst-fitbtn" id="cst-fit" aria-label="Show everything" title="Show everything"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Show all</span></button>
     <button type="button" class="cst-btn" data-close aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
   <div class="cst-tip" id="cst-tip" hidden></div>
   <div class="cst-focus" id="cst-focus" hidden></div>
+  <div class="cst-chips" id="cst-chips" role="toolbar" aria-label="Show only"><button type="button" data-kind="" aria-pressed="true">All</button><button type="button" data-kind="video" aria-pressed="false">Videos</button><button type="button" data-kind="image" aria-pressed="false">Images</button><button type="button" data-kind="note" aria-pressed="false">Notes</button><i aria-hidden="true"></i><button type="button" data-shape="9:16" aria-pressed="false">9:16</button><button type="button" data-shape="16:9" aria-pressed="false">16:9</button><button type="button" data-shape="4:5" aria-pressed="false">4:5</button><button type="button" data-shape="1:1" aria-pressed="false">1:1</button></div>
+  <div class="cst-empty" id="cst-empty" hidden></div>
+  <div class="cst-intro" id="cst-intro" hidden role="note"><b>Your library as a map</b><span>Each card is a reference. Ones that look or read alike sit close together, and lines join the most alike.</span><span>Click a card to follow its thread · click a cluster's name to fly in.</span><button type="button">Got it</button></div>
   <div class="cst-hint" id="cst-hint"><span class="mouse">Drag to move · Pinch or wheel to zoom · Click a reference to follow its threads</span><span class="touch">Drag to move · Pinch to zoom · Tap a reference to follow its threads</span></div>
 </div>
 <script>
@@ -12846,8 +12870,12 @@ const cstRand = (s, k) => { let x = 2166136261; for (const c of k + s) x = Math.
 const cstH = r => r.image ? Math.min(1.78, Math.max(.56, ratio(r))) : 1.15 // a card's height for a width of 1, as in the grid
 
 // id: open with that reference in the middle and its threads lit (from the big view or a card's menu); otherwise the whole map
+// the map holds what the Library holds, plus notes: never websites, which live on their own page (the Library said 202,
+// the map 206, Tester 1 Dec)
+const cstRefs = () => S.refs.filter(r => !isSite(r))
+const cstCountText = list => { const notes = list.filter(r => r.kind === 'note').length, refs = list.length - notes; return plural(refs, 'reference') + (notes ? ` · ${plural(notes, 'note')}` : '') }
 function cstOpen(id) {
-  if (!S.refs.length || !cstHere()) return
+  if (!cstRefs().length || !cstHere()) return
   const el = $('#cst')
   CST.on = S.cstOn = true
   CST.colors = cstColors()
@@ -12859,6 +12887,7 @@ function cstOpen(id) {
   CST.hover = null; CST.aim = null; CST.glide = null; CST.trail = []
   const n = typeof id === 'string' ? CST.byId.get(id) : null
   $('#cst-q').value = !n && S.q.trim() ? S.q : ''
+  cstSetChips(null, null) // (each visit starts with every type and shape showing)
   cstSearch()
   if (n) cstFocus(n)
   else { CST.focus = null; CST.follow = false; CST.fit = true; if (fresh) CST.cam.k = 4 } // (the first time: it settles in from far out)
@@ -12869,7 +12898,9 @@ function cstOpen(id) {
   $('#cst-hint').classList.toggle('gone', !!n)
   clearTimeout(CST.hintT)
   CST.hintT = setTimeout(() => $('#cst-hint').classList.add('gone'), 6000)
+  $('#cst-intro').hidden = !!lsGet('dailies:cstintro') // the first time only: what the map means, in three lines
 }
+$('#cst-intro').addEventListener('click', e => { if (e.target.closest('button')) { lsSet('dailies:cstintro', '1'); $('#cst-intro').hidden = true } })
 function cstClose() {
   CST.on = S.cstOn = false
   cancelAnimationFrame(CST.raf)
@@ -12892,17 +12923,17 @@ function cstSize() {
   CST.W = cv.clientWidth; CST.H = cv.clientHeight; CST.dpr = dpr
   cv.width = Math.round(CST.W * dpr); cv.height = Math.round(CST.H * dpr)
   CST.g = cv.getContext('2d')
-  CST.texW = Math.round((S.refs.length > 1500 ? 64 : S.refs.length > 600 ? 90 : 150) * Math.min(dpr, 1.5)) // (small enough that thousands of pictures fit in a phone's memory)
+  CST.texW = Math.round((cstRefs().length > 1500 ? 64 : cstRefs().length > 600 ? 90 : 150) * Math.min(dpr, 1.5)) // (small enough that thousands of pictures fit in a phone's memory)
   CST.ck = Math.min(CST.W, CST.H) < 600 ? 1.3 : 1 // cards drawn a little bigger on a phone
-  CST.top = Math.min(140, $('#cst .cst-top').offsetHeight || 64) // the bar over the map: "the middle" is the middle of what's below it
+  CST.top = Math.min(160, Math.max($('#cst .cst-top').offsetHeight || 64, (() => { const c = $('#cst-chips'); return c ? c.offsetTop + c.offsetHeight + 6 : 0 })())) // the bar and the chips over the map: "the middle" is the middle of what's below them
 }
 addEventListener('resize', () => { if (CST.on) { cstSize(); CST.dirty = true } })
 
 // the cards: one per reference, kept between visits so the second look opens where you left it
 function cstSync() {
-  const sig = S.refs.map(r => r.id).join('|')
+  const refs = cstRefs(), sig = refs.map(r => r.id).join('|')
   if (sig === CST.sig) { // same references: take in renames, new pictures and tags
-    for (const r of S.refs) { const o = CST.byId.get(r.id); if (o && o.r !== r) { if (o.r.image !== r.image || o.r.focus !== r.focus) { o.tex = o.bigTex = null; o.bigAsk = false; CST.queue.push(o) } o.r = r; o.h = cstH(r); o.dot = null } }
+    for (const r of refs) { const o = CST.byId.get(r.id); if (o && o.r !== r) { if (o.r.image !== r.image || o.r.focus !== r.focus) { o.tex = o.bigTex = null; o.bigAsk = false; CST.queue.push(o) } o.r = r; o.h = cstH(r); o.dot = null; o.vid = undefined } }
     CST.dirty = true
     if (CST.focus) cstFocusBar() // Dailies has read more since: better lines; when most cards are newly read, the clusters are laid out again
     if (!CST.on || CST.linked === BR.avg.size || BR.indexing) return
@@ -12914,10 +12945,10 @@ function cstSync() {
   }
   const grew = CST.sig && sig !== CST.sig
   CST.sig = sig
-  const old = CST.byId, R = 1.6 * Math.sqrt(S.refs.length)
-  CST.nodes = S.refs.map(r => {
+  const old = CST.byId, R = 1.6 * Math.sqrt(refs.length)
+  CST.nodes = refs.map(r => {
     const o = old.get(r.id)
-    if (o) { if (o.r.image !== r.image || o.r.focus !== r.focus) { o.tex = o.bigTex = null; o.bigAsk = false } o.r = r; o.h = cstH(r); o.dot = null; return o }
+    if (o) { if (o.r.image !== r.image || o.r.focus !== r.focus) { o.tex = o.bigTex = null; o.bigAsk = false } o.r = r; o.h = cstH(r); o.dot = null; o.vid = undefined; return o }
     const t = 2 * Math.PI * cstRand(r.id, 'u'), w = Math.sqrt(cstRand(r.id, 'w'))
     return { r, id: r.id, x: R * w * Math.cos(t), y: R * w * Math.sin(t), vx: 0, vy: 0, h: cstH(r), nb: [], s: 1, tex: null }
   })
@@ -13203,6 +13234,11 @@ function cstDraw() {
     const tex = (w * CST.dpr > CST.texW * 1.3 && cstBig(n)) || n.tex
     if (tex) g.drawImage(tex, n.px - w / 2, n.py - h / 2, w, h)
     else { g.fillStyle = cstDot(n); g.fillRect(n.px - w / 2, n.py - h / 2, w, h) }
+    if (w >= 16 && (n.vid ??= isVideo(n.r))) { // a video reads as a video: a small play badge in its corner
+      const rr = Math.min(11, Math.max(5, w * .11)), cx = n.px + w / 2 - rr - Math.max(2, w * .04), cy = n.py + h / 2 - rr - Math.max(2, w * .04)
+      g.fillStyle = 'rgba(10,10,9,.62)'; g.beginPath(); g.arc(cx, cy, rr, 0, Math.PI * 2); g.fill()
+      g.fillStyle = '#fff'; g.beginPath(); g.moveTo(cx - rr * .3, cy - rr * .45); g.lineTo(cx + rr * .5, cy); g.lineTo(cx - rr * .3, cy + rr * .45); g.closePath(); g.fill()
+    }
     if ((M && M.has(n.id)) || n === CST.hover || n === CST.focus) {
       // a Figma-style edge (Rohit, 30 Nov: "thick and not Figma like"): a thin blue line right on the picture's edge,
       // 1.5 px for the open one, 1 px for hover and matches
@@ -13216,10 +13252,11 @@ function cstDraw() {
   for (const l of CST.labels) {
     if (!l.vis || l.px == null || !l.name) continue
     const a = M || R ? .35 : .95
-    const t = l.name.length > 34 ? l.name.slice(0, 32) + '…' : l.name
+    const t = (l.name.length > 34 ? l.name.slice(0, 32) + '…' : l.name) + '  ' + l.nodes.length
     g.globalAlpha = a * .8; g.strokeText(t, l.px, l.py) // a soft edge in the background colour keeps the name readable over lines
     g.globalAlpha = a; g.fillStyle = l.hue
     g.fillText(t, l.px, l.py)
+    const tw = g.measureText(t).width; l.box = { x: l.px - tw / 2 - 6, y: l.py - 18, w: tw + 12, h: 22 } // (where a click on the name lands)
   }
   g.globalAlpha = 1
 }
@@ -13297,6 +13334,7 @@ function cstFocus(n) {
 function cstUnfocus() { CST.focus = null; CST.follow = false; CST.dirty = true; cstFocusBar() }
 function cstOpenCard(n) { // in the big view, ← → walk through this card and the ones it's joined to
   cstTip(null)
+  CST.fromDetail = true
   openDetail(n.id, [n.r, ...n.nb.map(j => CST.nodes[j] && CST.nodes[j].r).filter(Boolean)])
 }
 function cstFocusBar() {
@@ -13412,7 +13450,9 @@ const cstMoved = () => { CST.fit = false; CST.follow = false; CST.aim = null; cl
     cv.style.cursor = 'grab'
     if (tap && e.type === 'pointerup') {
       const [x, y] = xy(e), n = cstPick(x, y, e.pointerType === 'touch' ? 12 : 0)
+      const lab = !n && CST.labels.find(l => l.vis && l.box && x >= l.box.x && x <= l.box.x + l.box.w && y >= l.box.y && y <= l.box.y + l.box.h)
       if (n) { if (n === CST.focus) cstOpenCard(n); else cstFocus(n) } // first click: follow its threads; on the card you're on: open it
+      else if (lab) cstZoomCluster(lab) // a cluster's name: fly in to that cluster
       else if (CST.focus) cstUnfocus() // empty space: back to the whole map, where you are
     } else if (d && d.moved > 4 && performance.now() - d.t < 80 && (Math.abs(d.vx) + Math.abs(d.vy)) > .15) CST.glide = { vx: d.vx, vy: d.vy }
     CST.drag = null
@@ -13431,14 +13471,20 @@ const cstMoved = () => { CST.fit = false; CST.follow = false; CST.aim = null; cl
   }, { passive: false })
 }
 // find on the map: what matches stays lit and the view goes to it
+// type and shape chips (1 Dec, for editors: "all the vertical videos" in one click); they narrow the map like a search does
+const CST_SHAPE = { '9:16': r => ratio(r) >= 1.4, '16:9': r => ratio(r) <= .75, '4:5': r => ratio(r) > 1.1 && ratio(r) < 1.4, '1:1': r => ratio(r) > .9 && ratio(r) <= 1.1 }
+const CST_KIND = { video: r => isVideo(r), image: r => !isVideo(r) && r.kind !== 'note' && !!(r.image || r.thumb), note: r => r.kind === 'note' }
+function cstChipFilter(r) { return (!CST.kind || CST_KIND[CST.kind](r)) && (!CST.shape || ((r.image || r.thumb || isVideo(r)) && r.kind !== 'note' && CST_SHAPE[CST.shape](r))) } // (a shape only for things with a real picture or video: notes have none)
 function cstSearch() {
   const q = $('#cst-q').value.trim(), terms = q ? searchTerms(q) : []
   const n = $('#cst-n')
-  if (!terms.length) { CST.match = null; CST.dirty = true; n.textContent = plural(S.refs.length, 'reference'); if (CST.on && !CST.fit && !CST.focus && CST.hadMatch) { CST.fit = true; CST.aim = null } CST.hadMatch = false; return }
-  const ids = S.refs.filter(r => termsMatch(r, terms)).map(r => r.id)
+  if (!terms.length && !CST.kind && !CST.shape) { CST.match = null; CST.dirty = true; n.textContent = cstCountText(cstRefs()); cstEmpty(false); if (CST.on && !CST.fit && !CST.focus && CST.hadMatch) { CST.fit = true; CST.aim = null } CST.hadMatch = false; return }
+  const all = cstRefs(), ids = all.filter(r => (!terms.length || termsMatch(r, terms)) && cstChipFilter(r)).map(r => r.id)
   CST.match = new Set(ids); CST.hadMatch = true; CST.dirty = true
-  n.textContent = ids.length ? `${ids.length} of ${S.refs.length}` : 'Nothing matches'
+  n.textContent = ids.length ? `${ids.length} shown` : 'Nothing matches'
   if (CST.focus) cstUnfocus()
+  cstEmpty(!ids.length, q || [CST.kind && { video: 'Videos', image: 'Images', note: 'Notes' }[CST.kind], CST.shape].filter(Boolean).join(' · '))
+  if (!ids.length) { cstShowAll(); return } // (nothing to go to: the whole map, with a word on what to try, instead of a dark corner)
   cstGoToMatch()
 }
 function cstGoToMatch() {
@@ -13456,7 +13502,22 @@ function cstGoToMatch() {
 }
 let cstSearchT = 0
 $('#cst-q').addEventListener('input', () => { clearTimeout(cstSearchT); cstSearchT = setTimeout(cstSearch, 220) })
-$('#cst-fit').onclick = () => { cstUnfocus(); CST.glide = null; const s = cstSpread(); cstAim({ x: s.x, y: s.y, k: cstFitK(s) }, 800); clearTimeout(CST.fitT); CST.fitT = setTimeout(() => { CST.fit = true }, 820) }
+function cstShowAll() { cstUnfocus(); CST.glide = null; const s = cstSpread(); cstAim({ x: s.x, y: s.y, k: cstFitK(s) }, 800); clearTimeout(CST.fitT); CST.fitT = setTimeout(() => { CST.fit = true }, 820) }
+$('#cst-fit').onclick = cstShowAll
+function cstEmpty(on, q = '') {
+  const el = $('#cst-empty'); if (!el) return
+  el.hidden = !on
+  const words = $('#cst-q').value.trim(), chips = !!(CST.kind || CST.shape)
+  if (on) el.innerHTML = `<b>Nothing matches “${esc(q.slice(0, 40))}”</b>${words ? '<span>Try a tag, a colour, a creator, or a word from a title.</span>' : ''}<button type="button" class="cst-clear">${chips ? (words ? 'Clear search and filters' : 'Clear filters') : 'Clear search'}</button>`
+}
+$('#cst-empty').addEventListener('click', e => { if (!e.target.closest('.cst-clear')) return; $('#cst-q').value = ''; cstSetChips(null, null); cstSearch(); $('#cst-q').focus() })
+function cstSetChips(kind, shape) {
+  CST.kind = kind; CST.shape = shape
+  for (const c of $('#cst-chips').querySelectorAll('[data-kind]')) c.setAttribute('aria-pressed', String((c.dataset.kind || null) === CST.kind))
+  for (const c of $('#cst-chips').querySelectorAll('[data-shape]')) c.setAttribute('aria-pressed', String(c.dataset.shape === CST.shape))
+}
+// Esc in the search box clears the words first; the next Esc closes the map
+$('#cst-q').addEventListener('keydown', e => { if (e.key === 'Escape' && $('#cst-q').value) { e.preventDefault(); e.stopPropagation(); $('#cst-q').value = ''; cstSearch() } })
 // THE SWITCH. Rohit, 25 Oct: the 3D version was "too much" for the first draft; 30 Nov: back, as this flat map.
 // false = no Constellation button and no "See connections", so none of the code above ever runs.
 const CONSTELLATION = true
@@ -13506,6 +13567,32 @@ $('#d-sim-web').onclick = () => { // from the big view: the map, with this refer
   closeTop(); cstOpen(id)
 }
 
+
+// back from the big view: the map lands on the reference you stepped to there, not the one you opened (Tester, 1 Dec)
+new MutationObserver(() => {
+  if (!$('#detail').hidden) { if (CST.fromDetail) CST.lastSeen = S.detail; return }
+  if (!CST.fromDetail) return
+  CST.fromDetail = false
+  if (!CST.on) return
+  const n = CST.lastSeen && CST.byId.get(CST.lastSeen)
+  if (n && n !== CST.focus) cstFocus(n)
+}).observe($('#detail'), { attributes: true, attributeFilter: ['hidden'] })
+new MutationObserver(() => { if (CST.fromDetail && S.detail) CST.lastSeen = S.detail }).observe($('#d-title'), { childList: true, characterData: true, subtree: true })
+function cstZoomCluster(l) {
+  const ns = l.nodes; if (!ns.length) return
+  let x = 0, y = 0; for (const n of ns) { x += n.x; y += n.y }
+  x /= ns.length; y /= ns.length
+  const sp = { x, y, rx: Math.max(1.5, ...ns.map(n => Math.abs(n.x - x) + n.h)), ry: Math.max(1.5, ...ns.map(n => Math.abs(n.y - y) + n.h)) }
+  if (CST.focus) cstUnfocus()
+  CST.fit = false; CST.follow = false; CST.glide = null
+  cstAim({ x, y, k: Math.min(150 * CST.ck, cstFitK(sp)) }, 800)
+}
+$('#cst-chips').addEventListener('click', e => {
+  const b = e.target.closest('[data-kind], [data-shape]'); if (!b) return
+  if (b.dataset.kind !== undefined) cstSetChips(b.dataset.kind || null, CST.shape)
+  else cstSetChips(CST.kind, CST.shape === b.dataset.shape ? null : b.dataset.shape)
+  cstSearch()
+})
 // ---- duplicates: the same picture saved more than once (a re-pin under a new link) or the same link twice
 // a picture's fingerprint: its size and its five main colours, read the same way the Colours section reads them
 const picSig = r => r && r.image && r.imageW && (r.pal || []).length >= 3 ? `${r.imageW}x${r.imageH}|${r.pal.join(',')}` : null
