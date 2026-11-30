@@ -8,6 +8,8 @@ const FILES = SUPA + '/storage/v1/object/authenticated/media/'
 const CACHED = SUPA + '/storage/v1/object/public/media/' // cache keys: the files' old public address, so pictures kept before stay kept
 const CACHE = 'dailies-media-v1'
 const SHARE = 'dailies-share' // what was shared from a phone's Share menu, until the page has saved it
+const PAGE = 'dailies-page-v1' // the page itself and the one outside script, for opening Dailies with no connection
+const SUPA_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js'
 const KEEP_VIDEO = 20 * 1048576 // a video up to this size is kept in this browser after its first play (Dailies keeps whole only the small ones)
 
 self.addEventListener('install', () => self.skipWaiting())
@@ -103,6 +105,19 @@ async function receiveShare(req) {
 
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url)
+  // Opening or reloading Dailies with no connection: the page used to be Chrome's "no internet" screen. Online, nothing changes:
+  // the page comes from the network as always (no waiting on this), and a copy is kept quietly; offline, that copy opens instead.
+  if (e.request.method === 'GET' && e.request.mode === 'navigate' && url.origin === self.location.origin) {
+    e.respondWith(fetch(e.request).then(res => {
+      if (res.ok && res.type === 'basic') { const copy = res.clone(); e.waitUntil(caches.open(PAGE).then(c => c.put('/', copy)).catch(() => {})) }
+      return res
+    }).catch(async () => (await caches.open(PAGE).then(c => c.match('/')).catch(() => null)) || Response.error()))
+    return
+  }
+  if (e.request.method === 'GET' && url.href === SUPA_JS) { // its address carries its version, so a kept copy is always right
+    e.respondWith(caches.open(PAGE).then(async c => (await c.match(SUPA_JS)) || fetch(e.request).then(res => { if (res.ok || res.type === 'opaque') e.waitUntil(c.put(SUPA_JS, res.clone()).catch(() => {})); return res })))
+    return
+  }
   if (url.origin === self.location.origin && url.pathname === '/share-target' && e.request.method === 'POST') { e.respondWith(receiveShare(e.request)); return }
   if (url.origin !== self.location.origin || !url.pathname.startsWith('/_blob/') || e.request.method !== 'GET') return
   const path = url.pathname.slice('/_blob/'.length)

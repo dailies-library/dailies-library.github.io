@@ -224,11 +224,31 @@
   }
   let flushing = Promise.resolve()
   let mergeRpc = true // false once the server says merge_docs doesn't exist (then a patch is written as the whole document)
-  const requeue = (k, op) => { if (pending.has(k)) return; op.tries = (op.tries || 0) + 1; if (op.tries <= 5) pending.set(k, op) } // never over a newer op; and not for ever
+  // A failed write goes back in the queue. Network trouble (offline, a timeout, the server busy): it keeps trying, longer apart
+  // each time, for as long as the tab is open, and at once when the connection returns; a save never quietly disappears (30 Nov:
+  // a 26-second outage used to drop it after five tries). A real refusal (not allowed, too big) is let go after five.
+  // (supabase-js gives no HTTP status on its errors, so this goes by the error's code: a Postgres code like 42501 "not allowed" or
+  // 22P05 "bad text" is a real refusal; no code, a network message, an expired sign-in (PGRST301/302, renewed by itself), a busy
+  // server (classes 08, 53, 57) or a rate limit is worth trying again)
+  const transient = e => {
+    if (!e) return true
+    const code = String(e.code || ''), msg = String(e.message || e)
+    if (/fetch|network|timeout|abort|load failed|offline|ECONN|503|502|504|429/i.test(msg)) return true
+    if (/^PGRST30[12]$/.test(code) || /^(08|53|57)/.test(code)) return true
+    return !code // no code: the request never got an answer
+  }
+  let backoff = 0, current = []
+  const batchLeft = () => { const b = current; current = []; return b }
+  const requeue = (k, op, err, many = false) => {
+    if (pending.has(k)) return // never over a newer op
+    if (many && !transient(err)) { op.solo = true; pending.set(k, op); return } // refused in a batch: each row goes alone next time, so one bad row can't hold up the rest
+    op.tries = (op.tries || 0) + 1
+    if (transient(err) || op.tries <= 3) pending.set(k, op); else toastLater('Something couldn’t be saved: ' + ((err && err.message) || 'refused'))
+  }
   function flush() {
     flushing = flushing.then(async () => {
       if (!pending.size || W.loadError) return
-      const batch = [...pending]; pending.clear()
+      const batch = [...pending]; pending.clear(); current = batch // (if this batch throws part-way, all of it goes back: every write here is safe to repeat)
       const rows = [], dels = [], patches = [], merges = []
       for (const [k, op] of batch) {
         const [col, id] = k.split('\u0000')
@@ -237,21 +257,26 @@
         else if (op.op === 'merge' && mergeRpc) merges.push([k, col, id, op])
         else if (store[col] && store[col][id] !== undefined) rows.push([k, { owner: uid, col, id, data: store[col][id], updated_at: new Date().toISOString() }, op])
       }
-      for (let i = 0; i < rows.length; i += 200) {
-        const part = rows.slice(i, i + 200)
+      const groups = []
+      const many = rows.filter(r => !r[2].solo)
+      for (let i = 0; i < many.length; i += 200) groups.push(many.slice(i, i + 200))
+      for (const r of rows) if (r[2].solo) groups.push([r])
+      for (const part of groups) {
         for (const [k, r] of part) inflight.set(k, JSON.stringify(r.data))
         const { error } = await sb.from('docs').upsert(part.map(x => x[1]), { onConflict: 'owner,col,id' })
         for (const [k] of part) inflight.delete(k)
-        if (error) { console.warn('not saved', error); W.lastSaveError = error.message || String(error); for (const [k, , op] of part) requeue(k, op); toastLater('Couldn’t save just now. Retrying…') }
+        if (error) { console.warn('not saved', error); W.lastSaveError = error.message || String(error); for (const [k, , op] of part) requeue(k, op, error, part.length > 1); if (transient(error)) toastLater('Couldn’t save just now. Retrying…') }
       }
-      for (let i = 0; i < patches.length; i += 200) {
-        const part = patches.slice(i, i + 200)
+      const pgroups = [], pmany = patches.filter(p => !p[3].solo)
+      for (let i = 0; i < pmany.length; i += 200) pgroups.push(pmany.slice(i, i + 200))
+      for (const p of patches) if (p[3].solo) pgroups.push([p]) // (refused in a batch before: each goes alone, so one can't hold up the rest)
+      for (const part of pgroups) {
         for (const [k, col, id] of part) if (store[col] && store[col][id] !== undefined) inflight.set(k, JSON.stringify(store[col][id]))
         const { error } = await sb.rpc('merge_docs', { p_items: part.map(([, col, id, op]) => ({ col, id, patch: op.patch })) })
         for (const [k] of part) inflight.delete(k)
         if (error) {
           if (/merge_docs|PGRST202|schema cache/i.test(error.message || '') || error.code === 'PGRST202') { mergeRpc = false; for (const [k, , , op] of part) requeue(k, { op: 'set' }) } // no such function yet: write whole documents
-          else { console.warn('not saved', error); W.lastSaveError = error.message || String(error); for (const [k, , , op] of part) requeue(k, op); toastLater('Couldn’t save just now. Retrying…') }
+          else { console.warn('not saved', error); W.lastSaveError = error.message || String(error); for (const [k, , , op] of part) requeue(k, op, error, part.length > 1); if (transient(error)) toastLater('Couldn’t save just now. Retrying…') }
         }
       }
       // a merge is a patch that also creates the document when there is none yet (the settings of a new account). It never
@@ -269,7 +294,7 @@
         inflight.delete(k)
         if (error) {
           if (/merge_docs|PGRST202|schema cache/i.test(error.message || '') || error.code === 'PGRST202') { mergeRpc = false; requeue(k, { op: 'set' }) }
-          else { console.warn('not saved', error); W.lastSaveError = error.message || String(error); requeue(k, op); toastLater('Couldn’t save just now. Retrying…') }
+          else { console.warn('not saved', error); W.lastSaveError = error.message || String(error); requeue(k, op, error); if (transient(error)) toastLater('Couldn’t save just now. Retrying…') }
         }
       }
       // deletes go as one request per collection (deleting a 100-pin board used to be 100 round trips, one after the other)
@@ -278,10 +303,12 @@
       for (const [col, items] of byCol) for (let i = 0; i < items.length; i += 200) {
         const part = items.slice(i, i + 200)
         const { error } = await sb.from('docs').delete().eq('owner', uid).eq('col', col).in('id', part.map(x => x[0]))
-        if (error) { console.warn('not deleted', error); W.lastSaveError = error.message || String(error); for (const [id, op] of part) requeue(K(col, id), op) }
+        if (error) { console.warn('not deleted', error); W.lastSaveError = error.message || String(error); for (const [id, op] of part) requeue(K(col, id), op, error) }
       }
-      if (pending.size) { clearTimeout(flushTimer); flushTimer = setTimeout(flush, 4000) }
-    }).catch(e => { console.warn('save failed', e); W.lastSaveError = String(e && e.message || e); if (pending.size) { clearTimeout(flushTimer); flushTimer = setTimeout(flush, 4000) } }) // one bad batch must never stop every later save
+      if (pending.size) { backoff = Math.min(30000, backoff ? backoff * 2 : 2000); clearTimeout(flushTimer); flushTimer = setTimeout(flush, backoff) } // (2 s, 4 s, 8 s … up to every 30 s)
+      else { backoff = 0; W.lastSaveError = '' }
+      current = []
+    }).catch(e => { console.warn('save failed', e); W.lastSaveError = String(e && e.message || e); for (const [k, op] of batchLeft()) requeue(k, op, e); if (pending.size) { backoff = Math.min(30000, backoff ? backoff * 2 : 2000); clearTimeout(flushTimer); flushTimer = setTimeout(flush, backoff) } }) // one bad batch must never stop every later save
     return flushing
   }
   W.flush = () => { clearTimeout(flushTimer); return flush() }
@@ -297,6 +324,9 @@
     return realFetch(input, opts)
   }
   addEventListener('pagehide', () => { closing = true; W.flush() })
+  addEventListener('online', () => { if (pending.size) { backoff = 0; W.flush() } }) // back online: try now, not at the next wait
+  // leaving while saves still haven't reached the server (they've failed at least once): the browser asks first
+  addEventListener('beforeunload', e => { if (pending.size && W.lastSaveError) { e.preventDefault(); e.returnValue = '' } })
   // what this tab still has to write, for a quick look in the console
   W.busy = () => pending.size > 0 || inflight.size > 0
   W.debug = () => ({ pending: [...pending].map(([k, op]) => k.replace('\u0000', '/') + ':' + op.op), inflight: [...inflight.keys()].map(k => k.replace('\u0000', '/')), lastSaveError: W.lastSaveError || null })
@@ -527,14 +557,67 @@
     }
     return out
   }
+  // Bringing in a Dailies file. It merges with what's already here instead of writing over it (30 Nov, breaker test: importing the
+  // same file twice wiped later notes and tags, replaced settings and stored every picture a second time):
+  //  - a reference already here stays as it is unless the file's copy is newer; other things already here are kept;
+  //  - settings only fill in what's missing; yours win;
+  //  - only the pictures of what actually comes in are uploaded, so a second import of the same file stores nothing new;
+  //  - everything read from the file is tidied first (types, lists, lengths), so a damaged or hand-made file can't break views.
+  const strs = (v, n = 60, len = 120) => Array.isArray(v) ? v.filter(x => typeof x === 'string').slice(0, n).map(x => x.slice(0, len)) : []
+  const num = v => (typeof v === 'number' && isFinite(v) && v > 0 ? v : null)
+  function tidy(col, d) {
+    if (!d || typeof d !== 'object' || Array.isArray(d)) return null
+    if (col !== 'refs') return d
+    const r = { ...d }
+    for (const f of ['title', 'author', 'caption', 'domain', 'url', 'key', 'source', 'kind', 'note', 'via', 'board']) if (r[f] != null && typeof r[f] !== 'string') r[f] = String(r[f])
+    if (r.title) r.title = r.title.slice(0, 300)
+    if (r.author) r.author = r.author.slice(0, 200)
+    if (r.caption) r.caption = r.caption.slice(0, 4000)
+    if (r.note) r.note = r.note.slice(0, 20000)
+    r.tags = strs(r.tags, 40, 60)
+    for (const f of ['imageW', 'imageH']) r[f] = num(r[f])
+    if (r.ai && typeof r.ai === 'object') r.ai = { ...r.ai, k: strs(r.ai.k, 20, 60), d: typeof r.ai.d === 'string' ? r.ai.d.slice(0, 1000) : '', f: typeof r.ai.f === 'string' ? r.ai.f.slice(0, 60) : '' }
+    else delete r.ai
+    if (r.more != null && !Array.isArray(r.more)) delete r.more
+    if (Array.isArray(r.more)) r.more = r.more.filter(m => m && typeof m.id === 'string').slice(0, 30)
+    if (r.pal != null && !Array.isArray(r.pal)) delete r.pal
+    return r
+  }
+  const newer = (a, b) => String((a && (a.updatedAt || a.savedAt)) || '') > String((b && (b.updatedAt || b.savedAt)) || '')
   W.importZip = async (file, progress = () => {}) => {
     await ready
     const files = zipEntries(await file.arrayBuffer())
     const dec = new TextDecoder()
-    const manifest = files.get('manifest.json') ? JSON.parse(dec.decode(files.get('manifest.json'))) : null
-    if (!manifest) throw new Error('That isn’t a Dailies export file')
+    let manifest = null
+    try { manifest = files.get('manifest.json') ? JSON.parse(dec.decode(files.get('manifest.json'))) : null } catch { manifest = null }
+    if (!manifest || typeof manifest !== 'object') throw new Error('That isn’t a Dailies export file')
+    // 1. what comes in
+    const incoming = [] // [col, id, data, raw]
+    for (const [name, bytes] of files) {
+      const m = name.match(/^db\/(.+)\.json$/)
+      if (!m) continue
+      const col = m[1].replace(/~/g, '/')
+      let docs
+      try { docs = JSON.parse(dec.decode(bytes)) } catch { continue } // a damaged part is skipped, not the whole file
+      if (!docs || typeof docs !== 'object') continue
+      for (const [id, raw] of Object.entries(docs)) {
+        const data = tidy(col, raw)
+        if (!data) continue
+        const have = store[col] && store[col][id]
+        if (col === 'settings') { // yours win, the file fills gaps; lists (removed links, site categories…) are combined
+          const merged = have ? { ...data, ...have } : data
+          if (have) for (const [f, v] of Object.entries(data)) if (Array.isArray(v) && Array.isArray(have[f])) { const seen = new Set(have[f].map(x => JSON.stringify(x))); merged[f] = [...have[f], ...v.filter(x => !seen.has(JSON.stringify(x)))] }
+          incoming.push([col, id, merged, raw]); continue
+        }
+        if (have && !(col === 'refs' && newer(data, have))) continue // already here (and not older): keep yours
+        incoming.push([col, id, data, raw])
+      }
+    }
+    // 2. only the pictures those need
+    const want = new Set()
+    for (const [col, , data] of incoming) if (col !== 'settings') for (const h of JSON.stringify(data).match(/[0-9a-f]{32}(?:\.[a-z0-9]{2,4})?/g) || []) want.add(h)
+    const todo = [...files.keys()].filter(n => n.startsWith('assets/') && (want.has(n.slice(7)) || want.has(n.slice(7).split('.')[0])))
     const ids = new Map() // old id -> new id
-    const todo = [...files.keys()].filter(n => n.startsWith('assets/'))
     let done = 0
     const work = async () => {
       for (let n; (n = todo.shift());) {
@@ -545,21 +628,20 @@
       }
     }
     await Promise.all([work(), work(), work(), work()])
-    const swap = s => s.replace(/[0-9a-f]{32}(?:\.[a-z0-9]{2,4})?/g, m => ids.get(m) || ids.get(m.split('.')[0]) || m)
-    let refs = 0
-    for (const [name, bytes] of files) {
-      const m = name.match(/^db\/(.+)\.json$/)
-      if (!m) continue
-      const col = m[1].replace(/~/g, '/'), docs = JSON.parse(swap(dec.decode(bytes)))
-      for (const [id, data] of Object.entries(docs)) {
-        if (col === 'refs') refs++
-        ;(store[col] ||= {})[id] = data
-        save(col, id, { op: 'set' })
-      }
-      notify(col)
+    const swap = v => JSON.parse(JSON.stringify(v).replace(/[0-9a-f]{32}(?:\.[a-z0-9]{2,4})?/g, m => ids.get(m) || ids.get(m.split('.')[0]) || m))
+    // 3. write them
+    let refs = 0, kept = 0
+    const touched = new Set()
+    for (const [col, id, data] of incoming) {
+      if (col === 'refs') refs++
+      ;(store[col] ||= {})[id] = col === 'settings' ? data : swap(data)
+      save(col, id, { op: 'set' })
+      touched.add(col)
     }
+    for (const [name] of files) if (/^db\/refs\.json$/.test(name)) { try { kept = Object.keys(JSON.parse(dec.decode(files.get(name)))).length - refs } catch { /* counted above */ } }
+    for (const col of touched) notify(col)
     await W.flush()
-    return { references: refs, files: ids.size }
+    return { references: refs, files: ids.size, skipped: Math.max(0, kept) }
   }
 })()
 </script></head><body><title>Dailies</title>
@@ -2725,6 +2807,9 @@ body { letter-spacing: -.005em; }
 .look .seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--surface-2); }
 .look .seg button { height: 30px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: var(--muted); font-size: 13px; cursor: pointer; }
 .look .seg button[aria-pressed="true"] { background: var(--raised); box-shadow: var(--ring); color: var(--text); }
+/* text from outside (imported files, other sites) can't flip the words after it or run off the edge: each piece is isolated, long ones wrap */
+#d-title, #d-orig, #d-src span, .kchip, .tchip, .card .info, .card .vlabel, .tab .tn, .cst-tx b, .wt b { unicode-bidi: isolate; overflow-wrap: anywhere; }
+.kchip, .tchip { max-width: 100%; }
 </style>
 
 <header class="top">
@@ -4702,19 +4787,28 @@ const inBoard = (r, b) => r.board === b || (Array.isArray(r.boards) && r.boards.
 const withBoard = (r, b) => { const all = boardsOf(r); return all.includes(b) ? null : all.length ? { boards: [...all, b] } : { board: b } } // the change that adds one, or null
 // ------------------------------------------------------------------ overlays
 const stack = []
+// The phone's Back button (and the browser's) closes what's open, one layer at a time, instead of leaving Dailies: each panel
+// that opens leaves a step in the history, and closing it any other way takes that step back quietly.
+let popSkip = 0
 function openOverlay(el, onClose) {
   if (stack.some(o => o.el === el)) return
   el.hidden = false
   stack.push({ el, onClose })
   document.body.style.overflow = 'hidden'
+  try { history.pushState({ dov: stack.length }, '') } catch { /* history not available (an embedded view) */ }
 }
-function closeTop() {
+function closeTop(fromBack = false) {
   const top = stack.pop()
   if (!top) return
   top.el.hidden = true
   top.onClose && top.onClose()
   if (!stack.length) document.body.style.overflow = ''
+  if (!fromBack && history.state && history.state.dov) { popSkip++; history.back() }
 }
+addEventListener('popstate', () => {
+  if (popSkip) { popSkip--; if (stack.length && !(history.state && history.state.dov)) try { history.pushState({ dov: stack.length }, '') } catch { /* no history */ } return } // (a panel opened while the last one's step was going: give it its step back)
+  if (stack.length) closeTop(true)
+})
 document.querySelectorAll('.overlay').forEach(el => {
   el.addEventListener('mousedown', e => { if (e.target === el) closeTop() })
   el.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => closeTop()))
@@ -5905,6 +5999,8 @@ function render() {
   renderRediscover()
   const empty = $('#empty')
   if (!S.loaded) return
+  const wasFresh = empty.classList.contains('fresh') && !empty.hidden // (the empty-library sticker pops in once, not on every redraw)
+  empty.classList.remove('fresh')
   const onlyPlatform = PLATFORM_TABS.includes(S.source) && !S.board && !S.via && !S.q && !S.tag && !S.kind && !S.type && !S.color && !S.newOnly && !S.similar && !S.smart
   const working0 = IMP.run && !IMP.run.finished
   const plainView = !S.board && !S.q && !S.tag && !S.kind && !S.type && !S.color && !S.newOnly && !S.similar && !S.smart
@@ -5930,6 +6026,8 @@ function render() {
     empty.innerHTML = working ? `<h2>Bringing in your pins</h2><p>They appear here as they arrive, newest first. You can keep using Dailies meanwhile.</p>` : window.DAILIES_WEB ? '<h2>Nothing saved yet</h2><p>Press <b>Save</b> and paste a link, or <button class="linkbtn" type="button" data-get-ext>get the Chrome extension</button> and save from any page with one click. Have a Dailies file already? Bring it in from <b>Settings → Your data</b>.</p>'
       : window.DAILIES_DESKTOP ? '<h2>Nothing saved yet</h2><p>Press <b>Save</b> and paste a link from Instagram, YouTube, X, TikTok, Pinterest or anywhere else. Already using Dailies on claude.ai? Bring your library over from <b>Settings → Your data</b>.</p>'
       : `<h2>Nothing saved yet</h2><p>Share a link to <b>#${esc(S.settings?.channelName || 'your references channel')}</b> in Slack, or press <b>Save</b> and paste one here.</p>`
+    empty.classList.add('fresh')
+    if (!wasFresh) empty.querySelector('h2')?.classList.add('pop')
   } else if (!S.filtered.length && plainView && S.source === 'all' && !S.via && !S.creator && !S.unsorted && !S.fmt && !S.motion) { // everything saved so far is a website or a note: they live on their own pages, not the wall
     const sites = S.refs.filter(isSite).length, notes = S.refs.filter(r => r.kind === 'note').length
     empty.hidden = false
@@ -6334,7 +6432,8 @@ const vidRatio = r => {
 function ratio(r) {
   const v = vidRatio(r)
   if (v) return Math.min(1.78, Math.max(0.5, v))
-  if (r.imageW && r.imageH) return Math.min(1.78, Math.max(0.5, r.imageH / r.imageW))
+  const iw = +r.imageW, ih = +r.imageH
+  if (iw > 0 && ih > 0) return Math.min(1.78, Math.max(0.5, ih / iw)) // (a bad size in the data, like text, falls through to a sensible shape)
   if (r.kind === 'reel' || r.kind === 'short') return 1.5
   if (r.kind === 'video') return 0.5625
   return 1
@@ -7023,8 +7122,9 @@ function deleteRef(r) {
   S.db.collection('refs').doc(id).delete().then(() => {
     S.handled && S.handled.delete(id)
     rememberRemoved([r])
-    const purge = setTimeout(() => { if (S.assets) for (const a of [data.image, data.thumb]) if (a) S.assets.delete(a).catch(() => {}) }, 7000)
-    toast('Deleted', { label: 'Undo', run: () => { clearTimeout(purge); rememberRemoved([r], false); (S.restored ||= new Set()).add(id); S.db.collection('refs').doc(id).set(data).then(() => toast('Restored')).catch(e => toast('Couldn’t restore: ' + e.message)) } })
+    const inProj = (typeof PJ !== 'undefined' ? PJ.list : []).filter(p => (p.refs || []).includes(id)).length // (its card in a project would turn into "deleted")
+    const purge = setTimeout(() => { if (S.assets) for (const a of [data.image, data.thumb, data.video, data.gif, data.scrub && data.scrub.id, ...(Array.isArray(data.more) ? data.more.map(m => m && m.id) : [])]) if (a && !/^(https?:|data:)/.test(a)) S.assets.delete(a).catch(() => {}) }, inProj ? 12000 : 7000) // (every file it had: picture, video, GIF, frames, carousel slides)
+    toast(inProj ? `Deleted. It was in ${inProj === 1 ? 'a project' : inProj + ' projects'}, where its card is now empty.` : 'Deleted', { label: 'Undo', ms: inProj ? 11000 : undefined, run: () => { clearTimeout(purge); rememberRemoved([r], false); (S.restored ||= new Set()).add(id); S.db.collection('refs').doc(id).set(data).then(() => toast('Restored')).catch(e => toast('Couldn’t restore: ' + e.message)) } })
   }).catch(e => toast('Couldn’t delete: ' + e.message))
 }
 
@@ -7426,7 +7526,26 @@ async function makeThumb(blob, w, h) {
     return up.id
   } catch { return null }
 }
+// a picture the browser can't open (HEIC from an iPhone in Chrome, a broken or empty file) used to be stored as a blank card
+// that never filled in: open it first; an SVG or another format the browser can show becomes a PNG; anything else is refused
+async function readablePicture(blob) {
+  if (!blob || !blob.size) return null
+  try { const b = await createImageBitmap(blob); b.close && b.close(); return blob } catch { /* try the slower way */ }
+  const url = URL.createObjectURL(blob)
+  try {
+    const im = new Image()
+    im.src = url
+    await im.decode()
+    const w = im.naturalWidth || 1200, h = im.naturalHeight || 1200, k = Math.min(1, 2200 / Math.max(w, h))
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k))
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height)
+    return await new Promise(res => c.toBlob(res, 'image/png'))
+  } catch { return null } finally { URL.revokeObjectURL(url) }
+}
 async function uploadImage(blob, { thumb = false } = {}) {
+  const ok = await readablePicture(blob)
+  if (!ok) { const e = new Error('unreadable'); e.code = 'unreadable'; throw e }
+  blob = ok
   const small = await shrink(blob)
   const type = /^image\/(png|jpeg|gif|webp)$/.test(small.type) ? small.type : 'image/jpeg'
   const { w, h } = await dims(small)
@@ -7477,6 +7596,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 function uploadError(e) {
   const c = e && e.code
   if (c === 'unsupported_type') return 'That image type isn’t supported. Use JPG, PNG, WebP or GIF.'
+  if (c === 'unreadable') return 'Dailies can’t open that picture (an iPhone HEIC photo, or a damaged file). Save it as JPG or PNG and try again.'
   if (c === 'too_large') return 'That image is over 20 MB.'
   if (c === 'quota_or_state') return 'Image storage is full. Delete some references with images.'
   return 'Couldn’t upload the image' + (e && e.message ? ': ' + e.message : '')
@@ -7609,10 +7729,10 @@ $('#add-form').addEventListener('submit', async e => {
   const note = $('#add-note').value.trim()
   const tags = normaliseTags($('#add-tags').value)
   if (url && !/^https?:\/\//i.test(url) && /^[\w-]+(\.[\w-]+)+/.test(url)) url = 'https://' + url
+  const many = linksIn($('#add-url').value) // several links pasted at once: all of them, before the one-link check turns them away
+  if (many.length > 1) { closeTop(); saveLinks(many); return }
   if (url && !/^https?:\/\/\S+$/i.test(url)) { toast('That doesn’t look like a link'); return }
   if (!url && !pending && !note) { $('#add-url').focus(); return }
-  const many = linksIn($('#add-url').value)
-  if (many.length > 1) { closeTop(); saveLinks(many); return }
   // no waiting on the Save button: the box closes now and the note at the bottom carries the save ("Saving…" → "Saved")
   const prev = S.addPrev && S.addPrev.link === linkIn(url) ? S.addPrev : null
   const pic = pending, image = pending || (prev && prev.blob) || null, into = !$('#add-proj').hidden && $('#add-proj').value
@@ -7626,7 +7746,7 @@ $('#add-form').addEventListener('submit', async e => {
     if (!done.dup && url && !pending && !(prev && prev.blob) && isTouch() && S.assets && !webPrev()) toastDone('Saved. Its picture arrives when Dailies is open on your computer.', { label: 'Add picture', run: () => pickPictureFor(done.id) })
     else toastDone(done.dup ? 'Already in your library. Note added.' : savedWhere(done), { label: 'View', run: () => openDetail(done.id) })
   } catch (err) {
-    toastDone(err && err.code && /upload|unsupported|too_large|quota/.test(err.code) ? uploadError(err) : saveFailed(err), { label: 'Try again', ms: 8000, run: () => { openAdd({ url: url || '', note, image: pic || null }); if (tags.length) $('#add-tags').value = tags.map(t => '#' + t).join(' '); if (into && !$('#add-proj').hidden) $('#add-proj').value = into } })
+    toastDone(err && err.code && /upload|unsupported|unreadable|too_large|quota/.test(err.code) ? uploadError(err) : saveFailed(err), { label: 'Try again', ms: 8000, run: () => { openAdd({ url: url || '', note, image: pic || null }); if (tags.length) $('#add-tags').value = tags.map(t => '#' + t).join(' '); if (into && !$('#add-proj').hidden) $('#add-proj').value = into } })
   }
 })
 // a website stays off the All wall, so say where it went (30 Oct: the tester saved one and couldn't find it)
@@ -8607,7 +8727,7 @@ function webSettings(body, sec, noun) {
     say('Reading the file…')
     try {
       const r = await W.importZip(f, (n, of) => say(`Uploading pictures and videos… ${n} of ${of}`))
-      say(''); toast(`Brought in ${r.references} references and ${r.files} pictures and videos`)
+      say(''); toast(r.references || r.files ? `Brought in ${r.references} references and ${r.files} pictures and videos` + (r.skipped ? ` · ${r.skipped} were already here` : '') : 'Everything in that file is already in your library')
     } catch (e) { say('Couldn’t import: ' + e.message) }
     imp.value = ''
   }
@@ -8670,7 +8790,7 @@ async function exportLibrary(btn, label, done) {
     const set = await snapOnce(S.db.doc('settings/main')).catch(() => null)
     if (set && set.exists) cols.settings = { main: set.data() }
     const ids = new Set(), add = v => { if (typeof v === 'string' && v && !/^(https?:|data:)/.test(v)) ids.add(v) }
-    for (const r of Object.values(cols.refs)) { add(r.image); add(r.thumb); add(r.video); add(r.gif); if (r.scrub) add(r.scrub.id) }
+    for (const r of Object.values(cols.refs)) { add(r.image); add(r.thumb); add(r.video); add(r.gif); if (r.scrub) add(r.scrub.id); for (const m of Array.isArray(r.more) ? r.more : []) add(m && m.id) } // (a carousel's other slides too)
     for (const [k, items] of Object.entries(cols)) if (k.startsWith('canvases/')) for (const it of Object.values(items)) add(it.image)
     for (const n of Object.values(cols.notes)) for (const m of String(n.html || '').matchAll(/data-nimg="?([\w/-]+(?:\.[a-z0-9]{2,4})?)/g)) add(m[1])
     const files = [], manifest = { version: 1, exportedAt: new Date().toISOString(), assets: {} }
@@ -10383,7 +10503,8 @@ function openCanvas(id) {
     syncBlank()
     scheduleGeom()
     syncProjectRefsSoon()
-    if (fit) { fit = false; if (CV.items.size) requestAnimationFrame(() => fitAll(1)) } // only what was there on opening
+    if (fit && CV.undo.length) fit = false // you've started adding: the view stays where you are
+    if (fit && CV.items.size) { fit = false; requestAnimationFrame(() => fitAll(1)) } // the first time it has something on it (a new project's cards can arrive a moment after the empty canvas)
   }, e => toast('Couldn’t load this canvas: ' + e.message))
   setTool(S.canWrite ? CV.tool : 'hand')
 }
@@ -10748,7 +10869,10 @@ function runOps(ops, dir) {
     p.catch(e => toast('Couldn’t change the canvas: ' + e.message))
   }
 }
-function undoCv() { if (CV.editing) finishEdit(); const ops = CV.undo.pop(); if (!ops) return; select(null); runOps(ops, 'undo'); CV.redo.push(ops) }
+function undoCv() {
+  if (CV.editing) { const n = CV.undo.length, fresh = CV.editFresh; finishEdit(); if (fresh && CV.undo.length < n) return } // (an empty new text box just went away: that was the undo)
+  const ops = CV.undo.pop(); if (!ops) return; select(null); runOps(ops, 'undo'); CV.redo.push(ops)
+}
 function redoCv() { const ops = CV.redo.pop(); if (!ops) return; runOps(ops, 'redo'); CV.undo.push(ops) }
 const nextZ = () => Math.max(0, ...[...CV.items.values()].map(i => i.z || 0)) + 1
 async function addItem(data, { pick = true } = {}) {
@@ -10792,6 +10916,7 @@ function removeItems(ids) {
   pushUndo(ops)
 }
 function updateItem(id, before, after) {
+  if (JSON.stringify(before) === JSON.stringify(after)) return // nothing changed: no write, no undo step (a field saved again on blur or a tab switch)
   itemsRef().doc(id).update(after).catch(e => toast('Couldn’t save: ' + e.message))
   pushUndo([{ op: 'update', id, before, after }])
 }
@@ -10878,6 +11003,7 @@ function finishEdit() {
 }
 vp.addEventListener('keydown', e => {
   if (!CV.editing) return
+  if (e.isComposing || e.keyCode === 229) return // (choosing a word in a Japanese or Chinese keyboard: not ours)
   if (e.key === 'Escape' || (e.key === 'Enter' && isTitled(CV.items.get(CV.editing)))) { e.preventDefault(); e.stopPropagation(); finishEdit(); return }
   if ((e.metaKey || e.ctrlKey) && ['b', 'i', 'u'].includes(e.key.toLowerCase())) { e.preventDefault(); e.stopPropagation() } // styles come from the bar above the text
 }, true)
@@ -10951,15 +11077,17 @@ function placeSel() {
   const left = Math.max(bw / 2 + 12, Math.min(room - bw / 2 - 12, r.left - host.left + r.width / 2))
   bar.style.top = Math.round(top) + 'px'; bar.style.left = Math.round(left) + 'px'
 }
+// a toast's Undo: only while its own change is still the last one (something done since would be taken back instead)
+const undoThis = step => () => { if (step && CV.undo[CV.undo.length - 1] === step) undoCv(); else toast('Already changed since: use Undo in the toolbar') }
 function deleteSelected() {
-  if (CV.msel.size && S.canWrite) { const n = CV.msel.size; removeItems([...CV.msel]); toast(`${n} removed from the canvas`, { label: 'Undo', run: undoCv }); return }
+  if (CV.msel.size && S.canWrite) { const n = CV.msel.size; removeItems([...CV.msel]); toast(`${n} removed from the canvas`, { label: 'Undo', run: undoThis(CV.undo[CV.undo.length - 1]) }); return }
   const id = CV.sel, it = id && CV.items.get(id)
   if (!it || !S.canWrite) return
   if (CV.editing) finishEdit() // keeps what was typed, and removes an empty one itself
   if (!CV.items.has(id)) return
   const label = selLabel(it)
   removeItems([id])
-  toast(label === 'Delete' ? 'Deleted' : 'Removed from the canvas', { label: 'Undo', run: undoCv })
+  toast(label === 'Delete' ? 'Deleted' : 'Removed from the canvas', { label: 'Undo', run: undoThis(CV.undo[CV.undo.length - 1]) })
 }
 $('#cv-sel-del').addEventListener('click', deleteSelected)
 $('#cv-sel-copy').addEventListener('click', () => { const m = cvMedia(CV.items.get(CV.sel)); if (m && m.pic) copyImage(m.pic) })
@@ -11601,6 +11729,7 @@ $('#cv-lib').addEventListener('click', e => {
   const sp = nextSpot(r)
   addItem({ type: 'ref', refId: r.id, ...sp })
   showSpot(sp)
+  if (mqPhone.matches) toast('Added to the canvas', { label: 'Show', run: () => { $('#cv-lib-close').click() } }) // (on a phone the drawer covers the board)
 })
 // a reference clicked in the panel goes into the next free spot: after the last card on the board's bottom row, or a new row
 // once that one is wide, so a few clicks build a tidy row instead of a pile in the middle
@@ -11752,7 +11881,7 @@ world.addEventListener('change', e => {
   if (shot && e.target.dataset && e.target.dataset.f) {
     const f = e.target.dataset.f
     let v = e.target.value
-    if (f === 'dur') v = Math.max(.5, Math.min(300, +v || 3))
+    if (f === 'dur') { v = Math.max(.5, Math.min(300, +v || 3)); e.target.value = v } // (the box shows what's kept: 0.5 to 300 seconds)
     else v = String(v).slice(0, f === 'desc' ? 400 : 160)
     updateShot(shot.dataset.id, { [f]: v })
     return
@@ -11817,8 +11946,9 @@ async function addShotAt(p) {
 }
 // six empty shots in two rows, ready to fill
 function addStoryboardAt(p, n = 6) {
-  const w = 300, gx = 28, gy = 40, per = 3
+  const w = 300, gx = 28, gy = 40, per = 3, k = CV.undo.length
   for (let i = 0; i < n; i++) addItem(newShot(p.x - (per * w + (per - 1) * gx) / 2 + (i % per) * (w + gx), p.y - 200 + Math.floor(i / per) * (w * (SHOT_AR[lastShotAr] || .5625) + 190 + gy)), { pick: false })
+  const merged = CV.undo.splice(k).flat(); if (merged.length) CV.undo.push(merged) // (one Undo takes the whole board back)
   toast(`Added ${n} shots. Click a frame to pick its picture.`)
   setTimeout(fitAll, 450) // so the whole board is in view
 }
@@ -12326,8 +12456,8 @@ async function smartSearch(q) {
   smartCtl = new AbortController()
   // one line per reference, full detail for as many as fit; the rest get a short line, and nothing goes past the prompt limit
   const budget = Math.floor((((S.sampleLimits && S.sampleLimits.maxPromptBytes) || 262144) - 8000) * .85)
-  const full = r => [r.id, `${info(r.source).label} ${KIND[r.kind] || ''}`, titleOf(r).slice(0, 90), r.ai ? [r.ai.t, r.ai.f, r.ai.d].filter(Boolean).join('. ') : '', r.ai ? r.ai.k.join(', ') : '', (r.tags || []).join(' '), ((r.note || '') + ' ' + momHay(r)).slice(0, 240), [...colorsOf(r)].join(' '), r.author || ''].join(' | ').replace(/\s+/g, ' ')
-  const brief = r => [r.id, titleOf(r).slice(0, 60), r.ai ? r.ai.k.slice(0, 5).join(', ') : '', (r.tags || []).join(' ')].join(' | ').replace(/\s+/g, ' ')
+  const full = r => [r.id, `${info(r.source).label} ${KIND[r.kind] || ''}`, titleOf(r).slice(0, 90), r.ai ? [r.ai.t, r.ai.f, r.ai.d].filter(Boolean).join('. ') : '', r.ai && Array.isArray(r.ai.k) ? r.ai.k.join(', ') : '', (r.tags || []).join(' '), ((r.note || '') + ' ' + momHay(r)).slice(0, 240), [...colorsOf(r)].join(' '), r.author || ''].join(' | ').replace(/\s+/g, ' ')
+  const brief = r => [r.id, titleOf(r).slice(0, 60), r.ai && Array.isArray(r.ai.k) ? r.ai.k.slice(0, 5).join(', ') : '', (r.tags || []).join(' ')].join(' | ').replace(/\s+/g, ' ')
   let used = 0
   const index = S.refs.map(r => { const l = used < budget * .7 ? full(r) : brief(r); if (used + l.length + 1 > budget) return ''; used += l.length + 1; return l }).filter(Boolean).join('\n')
   $('#spanel').hidden = true
@@ -12352,7 +12482,7 @@ ${index}`, { modelTier: 'quick', signal: smartCtl.signal })
 // how alike two references are: shared keywords and tags, same creator, similar colours
 function similarity(a, b) { return simScore(simFeat(a), simFeat(b)) }
 // (in two halves, so the Constellation can work out each reference's half once and compare thousands of pairs quickly)
-const simFeat = r => ({ r, words: new Set([...((r.ai && r.ai.k) || []), ...(r.tags || []), r.author ? '@' + r.author.toLowerCase() : null, r.board ? '#' + r.board : null].filter(Boolean)), cols: colorsOf(r) })
+const simFeat = r => ({ r, words: new Set([...((r.ai && Array.isArray(r.ai.k) && r.ai.k) || []), ...(r.tags || []), r.author ? '@' + r.author.toLowerCase() : null, r.board ? '#' + r.board : null].filter(Boolean)), cols: colorsOf(r) })
 function simScore(fa, fb) {
   const a = fa.r, b = fb.r, wa = fa.words, wb = fb.words
   let both = 0
@@ -13028,7 +13158,7 @@ function fillLooks(r) {
   if (ai) {
     $('#d-desc').textContent = ai.d
     $('#d-fmt').textContent = ai.f ? '· ' + ai.f : ''
-    $('#d-keys').innerHTML = ai.k.slice(0, 10).map(k => `<button type="button" class="kchip" data-k="${esc(k)}">${esc(k)}</button>`).join('')
+    $('#d-keys').innerHTML = (Array.isArray(ai.k) ? ai.k : []).slice(0, 10).map(k => `<button type="button" class="kchip" data-k="${esc(k)}">${esc(k)}</button>`).join('')
   } else if (seen.length) { // nobody described it: the words Dailies' own search sees in it
     $('#d-fmt').textContent = ''
     $('#d-keys').innerHTML = seen.map(k => `<button type="button" class="kchip" data-k="${esc(k)}">${esc(k)}</button>`).join('')
@@ -13485,13 +13615,15 @@ function cmdkItems(q) {
   return out
 }
 // every link in a block of text (a list from notes, a chat message), each once
-const linksIn = t => [...new Set((String(t || '').match(/https?:\/\/[^\s<>"'`]+/g) || []).map(u => u.replace(/[),.;:!?\]]+$/, '')))]
+// (links joined by commas are split; a closing bracket stays when the link opened one, as in wiki/Bauhaus_(disambiguation))
+const trimLink = u => { u = u.replace(/[.,;:!?'"]+$/, ''); while (/[)\]]$/.test(u) && (u.split(u.endsWith(')') ? '(' : '[').length - 1) < (u.split(u.endsWith(')') ? ')' : ']').length - 1)) u = u.slice(0, -1).replace(/[.,;:!?'"]+$/, ''); return u }
+const linksIn = t => [...new Set((String(t || '').replace(/,(?=https?:\/\/)/gi, ' ').match(/https?:\/\/[^\s<>"'`]+/g) || []).map(trimLink).filter(u => /^https?:\/\/[^/]+\.[^/]/.test(u)))]
 async function saveLinks(urls) {
   if (!S.canWrite || !S.db || !urls.length) return
-  toast(`Saving ${urls.length} links…`)
-  let saved = 0, dup = 0, failed = 0
-  for (const u of urls) { try { (await saveRef({ url: u })).dup ? dup++ : saved++ } catch { failed++ } }
-  toast(`Saved ${saved} link${saved === 1 ? '' : 's'}${dup ? ` · ${dup} already in your library` : ''}${failed ? ` · ${failed} couldn’t be saved` : ''}`)
+  toastBusy(`Saving ${urls.length} links…`)
+  let saved = 0, dup = 0, failed = 0, i = 0
+  for (const u of urls) { try { (await saveRef({ url: u })).dup ? dup++ : saved++ } catch { failed++ } if (++i % 5 === 0 && i < urls.length) toastBusy(`Saving links… ${i} of ${urls.length}`) } // (the note counts up, so a long paste never looks stuck)
+  toastDone(`Saved ${saved} link${saved === 1 ? '' : 's'}${dup ? ` · ${dup} already in your library` : ''}${failed ? ` · ${failed} couldn’t be saved` : ''}`)
 }
 const linkIn = t => { const s = String(t || '').trim(); return (s.match(/https?:\/\/\S+/) || [])[0] || (/^(www\.)?[\w-]+(\.[\w-]+)+\/\S*$/.test(s) ? 'https://' + s : '') }
 async function quickSaveLink(url) {
@@ -14290,8 +14422,8 @@ function startNewProject() {
   }
   requestAnimationFrame(() => { el.classList.add('open'); const n = el.querySelector('.pj-d-name'); n.focus() })
   const name = el.querySelector('.pj-d-name'), brief = el.querySelector('.pj-d-brief')
-  name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); brief.focus() } })
-  brief.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); commitNewProject() } })
+  name.addEventListener('keydown', e => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter') { e.preventDefault(); brief.focus() } })
+  brief.addEventListener('keydown', e => { if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); commitNewProject() } })
   el.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); cancelNewProject() } })
   el.querySelector('[data-d-create]').onclick = commitNewProject
   el.querySelector('[data-d-cancel]').onclick = cancelNewProject
@@ -14399,7 +14531,25 @@ $('#pj-wrap').addEventListener('focusout', e => {
   if (e.target.id === 'pj-name') renameProject(p, e.target.value)
   if (e.target.id === 'pj-brief') { const w = e.target.parentElement; w.classList.remove('open'); w.style.height = ''; e.target.scrollTop = 0; growPj(e.target) }
 })
-$('#pj-wrap').addEventListener('keydown', e => { if (e.target.id === 'pj-name' && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); e.target.blur() } })
+$('#pj-wrap').addEventListener('keydown', e => { if (e.isComposing || e.keyCode === 229) return; if (e.target.id === 'pj-name' && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); e.target.blur() } })
+// closing the tab, switching apps or locking the phone: whatever is still being typed in a project is saved first (a canvas text,
+// a shot's description or sound, a to-do, the project's description), not only when you click somewhere else
+function flushProjectEdits(leaving) {
+  try { if (leaving === true && CV.editing) finishEdit() } catch { /* the canvas isn't open */ } // (only when leaving: a tab switch keeps you typing)
+  const a = document.activeElement
+  if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.closest('#canvas-view, #projects-view')) a.dispatchEvent(new Event('change', { bubbles: true }))
+  const p = pj(PJ.id)
+  if (PJ.briefTimer && p && $('#pj-brief')) { clearTimeout(PJ.briefTimer); PJ.briefTimer = null; saveProject(p.id, { brief: $('#pj-brief').value.slice(0, 4000) }) }
+}
+addEventListener('pagehide', () => { flushProjectEdits(true); window.DAILIES_WEB_API && DAILIES_WEB_API.flush && DAILIES_WEB_API.flush() }, true) // (capture: before the save queue's own pagehide flush, so these go with it)
+document.addEventListener('visibilitychange', () => { if (document.hidden) { flushProjectEdits(false); saveCanvasTextNow() } })
+// switching tabs mid-typing: what's typed so far is saved, and you're still typing when you come back
+function saveCanvasTextNow() {
+  const id = typeof CV !== 'undefined' && CV.editing, el = id && CV.els.get(id), it = id && CV.items.get(id)
+  if (!el || !it || isTitled(it)) return // (a column or board title saves when its edit ends)
+  const text = el.innerText.replace(/\n$/, '').trim()
+  if (text && text !== (it.text || '')) itemsRef().doc(id).update({ text }).catch(() => {})
+}
 // the name and the description grow with what's typed (the description scrolls past a third of the window)
 const growPj = el => { if (!el) return; el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px'; el.classList.toggle('clip', el.scrollHeight > el.clientHeight + 2); if (document.activeElement !== el) el.dataset.rest = el.offsetHeight }
 addEventListener('resize', () => growPj($('#pj-brief')))
@@ -14525,7 +14675,7 @@ document.addEventListener('keydown', e => {
 })
 // ------------------------------------------------------------------ shared from a phone's Share menu
 // Added to a phone's home screen, Dailies is in the Share menu (Android). sw.js keeps what was shared (a link, its text,
-// pictures or videos) and opens /?shared=1; it is saved here as soon as your library is ready, straight away (several at once ask first), and kept until then (a share made while signed out lands once you sign in).
+// pictures or videos) and opens /?shared=1; once your library is ready Dailies asks "Save this?" (always, even for one), and keeps it until then (a share made while signed out lands once you sign in).
 async function receiveShared() {
   if (!window.DAILIES_WEB || !('caches' in window)) return
   if (/[?&]shared=1/.test(location.search)) history.replaceState(null, '', location.pathname)
@@ -14548,9 +14698,13 @@ async function saveShared(meta, files) {
   const links = linksIn(text)
   const note = String(meta.text || '').replace(/https?:\/\/[^\s<>"'`]+/g, '').trim().slice(0, 2000)
   const media = files.filter(f => /^(image|video)\//.test(f.type))
-  // one thing shared saves straight away; several at once ask first, so a website can't fill your library behind your back
+  // always ask first, even for one: another website can send a form here with no sign of where it came from, and nothing may land
+  // in your library (or fill your storage) without you saying yes (30 Nov: a breaker test planted a link from another site)
   const n = media.length + links.length
-  if (n > 1 && !(await askConfirm({ title: `Save ${n} shared items?`, body: 'They were shared to Dailies just now.', yes: 'Save' }))) return
+  if (!n) { toast('Dailies saves links, pictures and videos'); return }
+  const what = n > 1 ? `${n} shared items` : media.length ? (media[0].type.startsWith('video/') ? 'this video' : 'this picture') : 'this link'
+  const shown = links.length === 1 && !media.length ? links[0].replace(/^https?:\/\//, '').slice(0, 90) : 'They were shared to Dailies just now.'
+  if (!(await askConfirm({ title: `Save ${what}?`, body: shown, yes: 'Save' }))) return
   if (media.length) {
     let last = null, ok = 0
     for (const f of media) {
