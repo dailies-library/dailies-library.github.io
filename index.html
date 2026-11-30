@@ -2346,6 +2346,21 @@ body.notes-mode .top { border-bottom-color: var(--line-2); }
 .cv-pal-sw button b { font: 500 10.5px var(--mono, ui-monospace, monospace); opacity: .85; overflow: hidden; }
 .cv-pal-sw em { align-self: center; font-style: normal; font-size: 12.5px; color: var(--faint); }
 .menu .cv-menu-h { padding: 6px 10px 2px; font: 500 11.5px var(--ui); color: var(--faint); }
+/* the toolbar icons (30 Nov, "more premium"): one line set (drawn after Lucide, ISC licence): same 1.75 stroke, round ends,
+   one optical size, so filled and outlined shapes no longer mix. Calmer states: a soft tint on hover, a quiet pill when picked. */
+.cv-bar svg.ic { width: 22px; height: 22px; fill: none; stroke-width: 1.75; transition: scale .16s var(--ease-out, cubic-bezier(.23, 1, .32, 1)); }
+.cv-bar button { border-radius: 14px; transition: background-color .16s ease, color .16s ease, box-shadow .16s ease; }
+.cv-bar button:not(.cv-plus):not(.swatch):not([aria-pressed="true"]):hover { background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); }
+.cv-bar button:active svg.ic { scale: .9; }
+.cv-bar button[aria-pressed="true"]:not(.swatch) { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 7%, transparent); }
+.cv-bar button[aria-pressed="true"] svg.ic { stroke-width: 2; }
+.cv-bar .cv-plus svg.ic { stroke-width: 2.1; transition: rotate .22s var(--ease-out, cubic-bezier(.23, 1, .32, 1)), scale .16s var(--ease-out, cubic-bezier(.23, 1, .32, 1)); }
+.cv-bar .cv-plus { box-shadow: 0 1px 0 rgba(255, 255, 255, .25) inset, 0 2px 8px rgba(0, 0, 0, .25); }
+.cv-bar .sep { width: 1px; background: var(--line-2); margin: 10px 6px; }
+.cv-bar #cv-zoom { font-family: var(--ui); font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -.01em; color: var(--muted); }
+.cv-bar #cv-zoom:hover { color: var(--text); }
+@media (max-width: 760px) { .cv-bar svg.ic { width: 21px; height: 21px; } .cv-bar .sep { margin: 8px 4px; } }
+@media (prefers-reduced-motion: reduce) { .cv-bar button:active svg.ic { scale: 1; } }
 /* contact sheet: a plain label, a line to search on, text tags, square pictures with no captions until you point at one */
 .lib-head { display: flex; align-items: center; gap: 10px; font: 500 13px var(--ui); color: var(--muted); }
 .lib-count { margin-left: auto; color: var(--faint); }
@@ -3256,26 +3271,27 @@ body.pj-listmode #cv-vp, body.pj-listmode .cv-bar, body.pj-listmode .cv-top, bod
     <button class="btn primary" id="cv-add" type="button" aria-pressed="false" title="Add references from your library"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>Add</button>
     <button class="btn" id="cv-sb" type="button" aria-haspopup="menu" hidden title="Play the shots as an animatic, export a storyboard PDF or a shot list"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>Storyboard <em></em> ▾</button>
   </div>
+  <!-- Toolbar icons drawn after Lucide (ISC, © Lucide Contributors; parts © 2013 Cole Bemis, Feather, MIT). Permission to use, copy, modify and distribute is granted, provided this notice is kept. -->
   <div class="cv-bar" id="cv-bar" role="toolbar" aria-label="Canvas tools">
-    <button type="button" id="cv-plus" class="cv-plus" title="Add to the board" aria-label="Add to the board" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg></button>
+    <button type="button" id="cv-plus" class="cv-plus" title="Add to the board" aria-label="Add to the board" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true" class="ic" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5.5v13M5.5 12h13"/></svg></button>
     <span class="sep" id="cv-plus-sep"></span>
-    <button type="button" data-tool="select" title="Select and move" aria-label="Select"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 8-6 1.6L10.4 19z"/></svg></button>
-    <button type="button" data-tool="hand" title="Pan" aria-label="Pan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V5.5a1.5 1.5 0 0 1 3 0V10h.5V3.5a1.5 1.5 0 0 1 3 0V10h.5V5a1.5 1.5 0 0 1 3 0v8.5c0 4-2.7 7.5-6.8 7.5-2.7 0-4.4-1.2-5.7-3.2L3.3 13.6a1.5 1.5 0 0 1 2.4-1.8L8 14.2z"/></svg></button>
-    <button type="button" data-tool="pen" title="Marker" aria-label="Marker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.2 3.4a2 2 0 0 1 2.8 0l2.6 2.6a2 2 0 0 1 0 2.8L9.8 19.6 4 21l1.4-5.8zM14 7.4 6.9 14.5l2.6 2.6L16.6 10z"/></svg></button>
-    <button type="button" data-tool="text" title="Text" aria-label="Text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v3.5h-2V6.5h-4V18h2v2H9v-2h2V6.5H7v1H5z"/></svg></button>
-    <button type="button" data-tool="connect" title="Connect two cards with an arrow, or drag from the dot on a selected card" aria-label="Connect"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="5" cy="18" r="2.4" stroke="currentColor" stroke-width="1.8"/><circle cx="19" cy="6" r="2.4" stroke="currentColor" stroke-width="1.8"/><path d="M7 16.4 17 7.6M13.2 7.2l3.9.4.4 3.9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <button type="button" data-tool="eraser" title="Erase marker lines" aria-label="Eraser"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.6 3.6a2 2 0 0 1 2.8 0l3 3a2 2 0 0 1 0 2.8L12 17.8h8V20H8.4l-4-4a2 2 0 0 1 0-2.8zM9.4 9.6l-3.6 3.6L8.6 16h2.6l2-2z"/></svg></button>
+    <button type="button" data-tool="select" title="Select and move" aria-label="Select"><svg viewBox="0 0 24 24" aria-hidden="true" class="ic" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4.04 4.69a.5.5 0 0 1 .65-.65l15.99 6.5a.5.5 0 0 1-.06.95l-6.12 1.58a2 2 0 0 0-1.44 1.43l-1.58 6.13a.5.5 0 0 1-.95.06z"/></svg></button>
+    <button type="button" data-tool="hand" title="Pan" aria-label="Pan"><svg viewBox="0 0 24 24" aria-hidden="true" class="ic" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg></button>
+    <button type="button" data-tool="pen" title="Marker" aria-label="Marker"><svg viewBox="0 0 24 24" aria-hidden="true" class="ic" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21.17 6.81a1 1 0 0 0-3.98-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg></button>
+    <button type="button" data-tool="text" title="Text" aria-label="Text"><svg viewBox="0 0 24 24" aria-hidden="true" class="ic" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4.5v15M5 7.5V5.5a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v2M9 19.5h6"/></svg></button>
+    <button type="button" data-tool="connect" title="Connect two cards with an arrow, or drag from the dot on a selected card" aria-label="Connect"><svg viewBox="0 0 24 24" aria-hidden="true" class="ic" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="18.5" cy="5.5" r="2.25"/><circle cx="5.5" cy="18.5" r="2.25"/><path d="M5.5 16.25A10.75 10.75 0 0 1 16.25 5.5"/></svg></button>
+    <button type="button" data-tool="eraser" title="Erase marker lines" aria-label="Eraser"><svg viewBox="0 0 24 24" aria-hidden="true" class="ic" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3a2.4 2.4 0 0 1 0-3.4l9.6-9.6a2.4 2.4 0 0 1 3.4 0l5.6 5.6a2.4 2.4 0 0 1 0 3.4L13 21"/><path d="M22 21H7M5 11l9 9"/></svg></button>
     <span class="sep" id="cv-swatch-sep"></span>
     <span id="cv-swatches" style="display:contents"></span>
     <label class="cv-thick" id="cv-thick" title="Marker thickness ( [ and ] )" hidden><span class="thick-dot"><i></i></span><input type="range" id="cv-width" min="1" max="40" step="1" value="4" aria-label="Marker thickness"><output id="cv-width-out">4 px</output></label>
     <span class="sep"></span>
     <button type="button" id="cv-bg" title="Background colour" aria-label="Background colour" aria-haspopup="dialog" aria-expanded="false"><i class="gb-wheel"></i></button>
-    <button type="button" id="cv-undo" title="Undo (⌘Z)" aria-label="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.8 7H14a6 6 0 0 1 0 12H8v-2h6a4 4 0 0 0 0-8H7.8l2.6 2.6L9 13 4 8l5-5 1.4 1.4z"/></svg></button>
-    <button type="button" id="cv-redo" title="Redo (⌘⇧Z)" aria-label="Redo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.2 7H10a6 6 0 0 0 0 12h6v-2h-6a4 4 0 0 1 0-8h6.2l-2.6 2.6L15 13l5-5-5-5-1.4 1.4z"/></svg></button>
+    <button type="button" id="cv-undo" title="Undo (⌘Z)" aria-label="Undo"><svg viewBox="0 0 24 24" aria-hidden="true" class="ic" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+    <button type="button" id="cv-redo" title="Redo (⌘⇧Z)" aria-label="Redo"><svg viewBox="0 0 24 24" aria-hidden="true" class="ic" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
     <span class="sep"></span>
-    <button type="button" id="cv-out" title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v2H5z"/></svg></button>
+    <button type="button" id="cv-out" title="Zoom out" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true" class="ic" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 12h13"/></svg></button>
     <button type="button" id="cv-zoom" class="cv-zoom" title="Fit everything">100%</button>
-    <button type="button" id="cv-in" title="Zoom in" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg></button>
+    <button type="button" id="cv-in" title="Zoom in" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true" class="ic" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5.5v13M5.5 12h13"/></svg></button>
   </div>
   <div class="cv-fmt" id="cv-fmt" role="toolbar" aria-label="Text style" hidden>
     <button type="button" id="fmt-font" class="fmt-font" title="Font" aria-haspopup="menu" aria-expanded="false"><span>Sans</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
