@@ -2315,6 +2315,27 @@ body.selecting .fab { display: none !important; }
 .cst-hint .touch { display: none; }
 @media (hover: none) { .cst-hint .mouse { display: none; } .cst-hint .touch { display: inline; } }
 @media (max-width: 760px) { .cst-top { flex-wrap: wrap; padding: 12px; gap: 8px; } .cst-title { flex: 1 1 100%; order: -1; } .cst-q { flex: 1; width: auto; } }
+/* following a thread: the card you're on, the way you came, and Open */
+.cst-focus { position: absolute; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 3; display: flex; align-items: center; gap: 12px; max-width: calc(100% - 24px); padding: 7px 7px 7px 8px; border-radius: 14px;
+  background: color-mix(in srgb, var(--raised) 90%, transparent); border: 1px solid var(--line-2); box-shadow: var(--shadow); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.cst-focus[hidden] { display: none; }
+.cst-trail { display: flex; align-items: center; gap: 4px; flex: none; }
+.cst-trail > span { color: var(--faint); font: 400 13px var(--ui); }
+.cst-trail button { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 7px; overflow: hidden; background: var(--surface-3); cursor: pointer; opacity: .6; transition: opacity .15s, transform .15s; }
+.cst-trail button:hover { opacity: 1; transform: translateY(-1px); }
+.cst-focus img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cst-focus i { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; font: 600 13px var(--ui); font-style: normal; color: var(--muted); }
+.cst-cur { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.cst-th { flex: none; width: 40px; height: 40px; border-radius: 9px; overflow: hidden; background: var(--surface-3); box-shadow: 0 0 0 2px var(--accent); }
+.cst-tx { display: flex; flex-direction: column; min-width: 0; }
+.cst-tx b { font: 500 13px/1.3 var(--ui); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
+.cst-tx span { font: 400 12px/1.3 var(--ui); color: var(--muted); white-space: nowrap; }
+.cst-open { flex: none; height: 34px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--text); color: var(--bg); font: 500 13px var(--ui); cursor: pointer; transition: opacity .15s; }
+.cst-open:hover { opacity: .85; }
+@media (max-width: 560px) { .cst-trail button:nth-last-of-type(n+4) { display: none; } .cst-trail > span:nth-last-of-type(n+4) { display: none; } .cst-tx b { max-width: 150px; } }
+.cst-tx span { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 420px) { .cst-trail button:nth-last-of-type(n+3), .cst-trail > span:nth-last-of-type(n+3) { display: none; } .cst-focus { gap: 8px; } .cst-tx b { max-width: 120px; } }
+.simgrid .sim-none { grid-column: 1 / -1; margin: 0; font: 400 12.5px var(--ui); color: var(--muted); }
 /* ---- category card: tinted with its pictures' colour */
 .taghead { background: radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--tint, transparent) 30%, transparent), transparent 62%), linear-gradient(135deg, var(--surface-2), var(--surface) 70%); border-color: color-mix(in srgb, var(--tint, var(--line)) 26%, var(--line)); transition: background .4s ease; }
 .taghead .th-kicker { color: color-mix(in srgb, var(--tint, var(--muted)) 55%, var(--muted)); }
@@ -2741,7 +2762,7 @@ body { letter-spacing: -.005em; }
   </section>
   <div class="gridbar" id="gridbar" hidden>
     <div class="gb-chips" id="gb-chips" hidden></div>
-    <div class="gb-lead"><span class="gb-count" id="gb-count"></span><button type="button" class="gb-cst" id="gb-cst" aria-label="Constellation: see all your references in 3D"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5.5 7.5 11 5.2M12.6 6.1l5.6 5.2M17.4 13.4l-5.9 4.8M9.8 18.3 6.2 9.3M7 8.6l9.6 4" opacity=".55"/><circle cx="5" cy="8" r="2" fill="currentColor" stroke="none"/><circle cx="12" cy="4.8" r="1.6" fill="currentColor" stroke="none"/><circle cx="18.8" cy="12.3" r="2.1" fill="currentColor" stroke="none"/><circle cx="10.4" cy="19.2" r="1.7" fill="currentColor" stroke="none"/></svg><span>Constellation</span></button></div>
+    <div class="gb-lead"><span class="gb-count" id="gb-count"></span><button type="button" class="gb-cst" id="gb-cst" aria-label="Constellation: see how your references connect"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5.5 7.5 11 5.2M12.6 6.1l5.6 5.2M17.4 13.4l-5.9 4.8M9.8 18.3 6.2 9.3M7 8.6l9.6 4" opacity=".55"/><circle cx="5" cy="8" r="2" fill="currentColor" stroke="none"/><circle cx="12" cy="4.8" r="1.6" fill="currentColor" stroke="none"/><circle cx="18.8" cy="12.3" r="2.1" fill="currentColor" stroke="none"/><circle cx="10.4" cy="19.2" r="1.7" fill="currentColor" stroke="none"/></svg><span>Constellation</span></button></div>
     <span class="gb-brain" id="gb-brain" hidden></span>
     <button type="button" class="gb-labels gb-sort" id="gb-sort" hidden>Start sorting →</button>
     <button type="button" class="gb-labels gb-tool gb-dups" id="gb-dups" aria-label="Review duplicates" hidden></button>
@@ -2821,7 +2842,7 @@ body { letter-spacing: -.005em; }
         <div class="dsec-b"><div class="dsec-in"><div class="palgrid" id="d-sw"></div></div></div>
       </section>
       <section class="dsec similar" data-sec="sim" id="d-sim-wrap" hidden>
-        <div class="dsec-h"><button type="button" class="dsec-t" aria-expanded="true">More like this<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="linkbtn" id="d-sim-all">See all</button></div>
+        <div class="dsec-h"><button type="button" class="dsec-t" aria-expanded="true">More like this<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="linkbtn" id="d-sim-web" hidden>See connections</button><button type="button" class="linkbtn" id="d-sim-all">See all</button></div>
         <div class="dsec-b"><div class="dsec-in"><div class="simgrid" id="d-sim"></div></div></div>
       </section>
       <div class="buttons">
@@ -3152,15 +3173,16 @@ body { letter-spacing: -.005em; }
 </form>
 
 <div class="overlay cst" id="cst" hidden role="dialog" aria-label="Constellation">
-  <canvas id="cst-cv" aria-label="Your references in 3D. Drag to turn, scroll to zoom, click one to open it."></canvas>
+  <canvas id="cst-cv" aria-label="Your references as a map of threads. Drag to move, scroll to zoom, click one to follow its threads."></canvas>
   <div class="cst-top">
     <div class="cst-title"><b>Constellation</b><span id="cst-n"></span></div>
-    <label class="cst-q"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="cst-q" type="search" placeholder="Find in your constellation…" autocomplete="off" aria-label="Find in your constellation"></label>
+    <label class="cst-q"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="cst-q" type="search" placeholder="Find on the map…" autocomplete="off" aria-label="Find on the map"></label>
     <button type="button" class="cst-btn" id="cst-fit" aria-label="Show everything" title="Show everything"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     <button type="button" class="cst-btn" data-close aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
   <div class="cst-tip" id="cst-tip" hidden></div>
-  <div class="cst-hint" id="cst-hint"><span class="mouse">Drag to turn · Scroll to fly in · Click a reference to open it</span><span class="touch">Drag to turn · Pinch to fly in · Tap to open</span></div>
+  <div class="cst-focus" id="cst-focus" hidden></div>
+  <div class="cst-hint" id="cst-hint"><span class="mouse">Drag to move · Pinch or wheel to zoom · Click a reference to follow its threads</span><span class="touch">Drag to move · Pinch to zoom · Tap a reference to follow its threads</span></div>
 </div>
 <script>
 // Source badges. Brand paths come from Simple Icons (CC0, simpleicons.org); web/upload/note/linkedin/arena glyphs are hand-drawn.
@@ -6632,6 +6654,7 @@ function openMenu(id, anchor, at = null) {
     ${isSite(r) ? '<button type="button" role="menuitem" data-act="details">Details and notes</button>' : ''}
     ${isSite(r) && S.canWrite ? `<button type="button" role="menuitem" data-act="sitearch">${isArch(r) ? 'Unarchive' : 'Archive'}</button>` : ''}
     <button type="button" role="menuitem" data-act="similar">Find similar</button>
+    ${CONSTELLATION ? '<button type="button" role="menuitem" data-act="web">See connections</button>' : ''}
     ${r.url ? `<a role="menuitem" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" data-act="open">Open on ${esc(info(r.source).label === 'Web' ? r.domain || 'the web' : info(r.source).label)} ↗</a>
     <button type="button" role="menuitem" data-act="copy">Copy link</button>` : ''}
     ${r.image ? '<button type="button" role="menuitem" data-act="copyimg">Copy image</button>' : ''}
@@ -6791,6 +6814,7 @@ $('#cardmenu').addEventListener('click', async e => {
   if (act === 'open') { closeMenu(); return }
   if (act === 'rename') { closeMenu(); openRename(r); return }
   if (act === 'similar') { closeMenu(); showSimilar(r.id); return }
+  if (act === 'web') { closeMenu(); cstOpen(r.id); return }
   if (act === 'sitemove') { e.stopPropagation(); siteMoveMenu(r.domain || siteHost(r) || 'this site', siteCatsOf(r)); return }
   if (act === 'sitecats') { e.stopPropagation(); siteCatsMenu(r); return }
   if (act === 'details') { closeMenu(); openDetail(r.id); return }
@@ -12124,22 +12148,26 @@ function showSimilar(id) {
   render()
   scrollTo({ top: 0, behavior: 'smooth' })
 }
-// ------------------------------------------------------------------ Constellation: the whole library floating in 3D
-// Every reference is a card in space, joined by thin lines to the few it's most like (the same likeness as "More like this":
-// Dailies' own eye where it has read the library, otherwise keywords, tags and colours), so look-alikes drift together into
-// clusters, labelled with the groups Dailies found (or your biggest hashtags). Drag to turn, scroll or pinch to fly in, click
-// a card to open it; ← → in the big view then walk to its closest neighbours. Pure canvas: nothing to download, so it works on
-// claude.ai and phones too.
+// ------------------------------------------------------------------ Constellation: the whole library as a flat map of threads
+// Every reference is a card on a flat map, joined by thin lines to the few it's most like (the same likeness as "More like this":
+// Dailies' own eye where it has read the library, otherwise keywords, tags and colours), so look-alikes gather into clusters,
+// labelled with the groups Dailies found (or your biggest hashtags). Drag to move, scroll or pinch to zoom. Click a card to follow
+// its threads: it glides to the middle with its closest few lit and the rest dimmed, and a trail remembers the way you came; click
+// it again (or Open) to see it big. Flat on purpose (Rohit, 30 Nov: "3D is way too much for a website"): a plain 2D canvas,
+// nothing to download, light on phones.
 const CST = {
-  on: false, nodes: [], byId: new Map(), edges: [], labels: [], stars: [], token: 0, raf: 0, last: 0, t: 0, manual: false,
-  alpha: 0, cam: { yaw: 0, pitch: -.2, dist: 40, tx: 0, ty: 0, tz: 0 }, aim: null, fit: true, spin: 0, idle: 0,
-  pts: new Map(), drag: null, hover: null, match: null, queue: [], loading: 0, big: [], W: 0, H: 0, dpr: 1, sig: '',
+  on: false, nodes: [], byId: new Map(), edges: [], labels: [], token: 0, raf: 0, last: 0, t: 0, manual: false,
+  alpha: 0, cam: { x: 0, y: 0, k: 40 }, aim: null, fit: true, focus: null, follow: false, trail: [], glide: null,
+  pts: new Map(), drag: null, hover: null, match: null, queue: [], loading: 0, big: [], W: 0, H: 0, dpr: 1, sig: '', top: 64, ticks: 0, dirty: true,
 }
-const CST_HUES = ['#93a8ff', '#62d9c6', '#f2b36b', '#e88fb4', '#b8a1ff', '#8fd18a', '#f08a6c', '#6cc6f0']
+const CST_HUES_DARK = ['#93a8ff', '#62d9c6', '#f2b36b', '#e88fb4', '#b8a1ff', '#8fd18a', '#f08a6c', '#6cc6f0'] // (soft colours on a dark background)
+const CST_HUES_LIGHT = ['#3450cf', '#0b7f6e', '#a8620c', '#b02f63', '#6447c9', '#357d2f', '#b8482a', '#1b6f9c'] // (deeper ones on a light background, so names stay readable)
+let CST_HUES = CST_HUES_DARK
 const cstRand = (s, k) => { let x = 2166136261; for (const c of k + s) x = Math.imul(x ^ c.charCodeAt(0), 16777619); return (x >>> 0) / 4294967296 }
 const cstH = r => r.image ? Math.min(1.78, Math.max(.56, ratio(r))) : 1.15 // a card's height for a width of 1, as in the grid
 
-function cstOpen() {
+// id: open with that reference in the middle and its threads lit (from the big view or a card's menu); otherwise the whole map
+function cstOpen(id) {
   if (!S.refs.length) return
   const el = $('#cst')
   CST.on = S.cstOn = true
@@ -12149,15 +12177,17 @@ function cstOpen() {
   cstSize()
   const fresh = !CST.nodes.length
   cstSync()
-  if (fresh) { CST.cam = { yaw: -.9, pitch: -.32, dist: cstFitDist() * 2.6, tx: 0, ty: 0, tz: 0 } } // the first time: fly in from far away
-  CST.fit = true; CST.aim = null; CST.spin = 0; CST.idle = 0; CST.hover = null
-  $('#cst-q').value = S.q.trim() ? S.q : ''
+  CST.hover = null; CST.aim = null; CST.glide = null; CST.trail = []
+  const n = typeof id === 'string' ? CST.byId.get(id) : null
+  $('#cst-q').value = !n && S.q.trim() ? S.q : ''
   cstSearch()
-  if (!CST.stars.length) CST.stars = Array.from({ length: 280 }, (_, i) => { const u = cstRand(i + '', 'su'), v = cstRand(i + '', 'sv'), th = 2 * Math.PI * u, ph = Math.acos(2 * v - 1); return [Math.sin(ph) * Math.cos(th), Math.cos(ph), Math.sin(ph) * Math.sin(th), .25 + cstRand(i + '', 'sa') * .75] })
-  CST.last = 0
+  if (n) cstFocus(n)
+  else { CST.focus = null; CST.follow = false; CST.fit = true; if (fresh) CST.cam.k = 4 } // (the first time: it settles in from far out)
+  cstFocusBar()
+  CST.last = 0; CST.dirty = true
   cancelAnimationFrame(CST.raf)
   CST.raf = requestAnimationFrame(cstLoop)
-  $('#cst-hint').classList.remove('gone')
+  $('#cst-hint').classList.toggle('gone', !!n)
   clearTimeout(CST.hintT)
   CST.hintT = setTimeout(() => $('#cst-hint').classList.add('gone'), 6000)
 }
@@ -12166,27 +12196,36 @@ function cstClose() {
   cancelAnimationFrame(CST.raf)
   for (const n of CST.big) n.bigTex = null // the sharp close-ups go; the small pictures stay for next time
   CST.big = []
+  CST.focus = null; CST.trail = []
   $('#cst-tip').hidden = true
+  $('#cst-focus').hidden = true
 }
 function cstColors() {
   const cs = getComputedStyle(document.body), g = document.createElement('canvas').getContext('2d')
   const norm = (v, d) => { g.fillStyle = d; g.fillStyle = (v || '').trim() || d; return g.fillStyle }
-  return { bg: norm(cs.getPropertyValue('--backdrop') || cs.getPropertyValue('--bg'), '#000'), on: norm(cs.getPropertyValue('--on-backdrop') || cs.getPropertyValue('--text'), '#edece7'), accent: norm(cs.getPropertyValue('--accent'), '#93a8ff'), card: norm(cs.getPropertyValue('--surface-2'), '#1b1b1b'), text: norm(cs.getPropertyValue('--text'), '#f4f4f4'), muted: norm(cs.getPropertyValue('--muted'), '#9c9c9c'), font: cs.fontFamily }
+  const bg = norm(cs.getPropertyValue('--backdrop') || cs.getPropertyValue('--bg'), '#000'), [r, gr, b] = [1, 3, 5].map(i => parseInt(bg.slice(i, i + 2), 16) || 0)
+  const hues = (r * .299 + gr * .587 + b * .114) > 140 ? CST_HUES_LIGHT : CST_HUES_DARK
+  if (hues !== CST_HUES) { CST_HUES = hues; CST.labels.forEach((l, i) => { l.hue = hues[i % hues.length] }) }
+  return { bg, on: norm(cs.getPropertyValue('--on-backdrop') || cs.getPropertyValue('--text'), '#edece7'), accent: norm(cs.getPropertyValue('--accent'), '#93a8ff'), card: norm(cs.getPropertyValue('--surface-2'), '#1b1b1b'), text: norm(cs.getPropertyValue('--text'), '#f4f4f4'), muted: norm(cs.getPropertyValue('--muted'), '#9c9c9c'), font: cs.fontFamily }
 }
 function cstSize() {
   const cv = $('#cst-cv'), dpr = Math.min(2, devicePixelRatio || 1)
   CST.W = cv.clientWidth; CST.H = cv.clientHeight; CST.dpr = dpr
   cv.width = Math.round(CST.W * dpr); cv.height = Math.round(CST.H * dpr)
   CST.g = cv.getContext('2d')
-  CST.texW = Math.round((S.refs.length > 800 ? 96 : 150) * Math.min(dpr, 1.5))
-  CST.ck = Math.min(CST.W, CST.H) < 600 ? 1.45 : 1 // cards drawn a little bigger on a phone
+  CST.texW = Math.round((S.refs.length > 1500 ? 64 : S.refs.length > 600 ? 90 : 150) * Math.min(dpr, 1.5)) // (small enough that thousands of pictures fit in a phone's memory)
+  CST.ck = Math.min(CST.W, CST.H) < 600 ? 1.3 : 1 // cards drawn a little bigger on a phone
+  CST.top = Math.min(140, $('#cst .cst-top').offsetHeight || 64) // the bar over the map: "the middle" is the middle of what's below it
 }
-addEventListener('resize', () => { if (CST.on) cstSize() })
+addEventListener('resize', () => { if (CST.on) { cstSize(); CST.dirty = true } })
 
 // the cards: one per reference, kept between visits so the second look opens where you left it
 function cstSync() {
-  const sig = S.refs.length + ':' + S.refs.map(r => r.id).join().length
-  if (sig === CST.sig) { // Dailies has read more since: better lines; when most cards are newly read, the clusters are laid out again
+  const sig = S.refs.map(r => r.id).join('|')
+  if (sig === CST.sig) { // same references: take in renames, new pictures and tags
+    for (const r of S.refs) { const o = CST.byId.get(r.id); if (o && o.r !== r) { if (o.r.image !== r.image || o.r.focus !== r.focus) { o.tex = o.bigTex = null; o.bigAsk = false; CST.queue.push(o) } o.r = r; o.h = cstH(r); o.dot = null } }
+    CST.dirty = true
+    if (CST.focus) cstFocusBar() // Dailies has read more since: better lines; when most cards are newly read, the clusters are laid out again
     if (!CST.on || CST.linked === BR.avg.size || BR.indexing) return
     const N = CST.nodes.length
     if ((CST.linked || 0) < N * .5 && BR.avg.size >= N * .5) CST.replace = true
@@ -12196,15 +12235,17 @@ function cstSync() {
   }
   const grew = CST.sig && sig !== CST.sig
   CST.sig = sig
-  const old = CST.byId, R = 2.2 * Math.cbrt(S.refs.length)
+  const old = CST.byId, R = 1.6 * Math.sqrt(S.refs.length)
   CST.nodes = S.refs.map(r => {
     const o = old.get(r.id)
-    if (o) { if (o.r.image !== r.image || o.r.focus !== r.focus) o.tex = o.bigTex = null; o.r = r; o.h = cstH(r); return o }
-    const u = cstRand(r.id, 'u'), v = cstRand(r.id, 'v'), w = Math.cbrt(cstRand(r.id, 'w')), th = 2 * Math.PI * u, ph = Math.acos(2 * v - 1)
-    return { r, id: r.id, x: R * w * Math.sin(ph) * Math.cos(th), y: R * w * Math.cos(ph), z: R * w * Math.sin(ph) * Math.sin(th), vx: 0, vy: 0, vz: 0, h: cstH(r), nb: [], s: 1, tex: null }
+    if (o) { if (o.r.image !== r.image || o.r.focus !== r.focus) { o.tex = o.bigTex = null; o.bigAsk = false } o.r = r; o.h = cstH(r); o.dot = null; return o }
+    const t = 2 * Math.PI * cstRand(r.id, 'u'), w = Math.sqrt(cstRand(r.id, 'w'))
+    return { r, id: r.id, x: R * w * Math.cos(t), y: R * w * Math.sin(t), vx: 0, vy: 0, h: cstH(r), nb: [], s: 1, tex: null }
   })
   CST.fresh = !old.size // a first visit: the cards appear once their clusters are known, each cluster in its own place
   CST.byId = new Map(CST.nodes.map(n => [n.id, n]))
+  if (CST.focus && CST.byId.get(CST.focus.id) !== CST.focus) { CST.focus = null; cstFocusBar() } // (it was deleted)
+  CST.trail = CST.trail.filter(id => CST.byId.has(id))
   CST.edges = []; for (const n of CST.nodes) n.nb = [] // (the lines are worked out again for the new list)
   CST.queue = CST.nodes.filter(n => !n.tex)
   CST.alpha = grew ? Math.max(CST.alpha, .35) : old.size ? Math.max(CST.alpha, .12) : 1
@@ -12225,12 +12266,18 @@ async function cstLinks(token) {
     n.nb = top[i].map(x => x[0])
     for (const [j, s] of top[i]) { const k = Math.min(i, j) + ':' + Math.max(i, j); if (!seen.has(k)) { seen.add(k); edges.push({ a: Math.min(i, j), b: Math.max(i, j), s }) } }
   })
+  // a card's lit threads: its strongest few lines either way (it may be in someone else's closest three, not they in its),
+  // at most six, so a popular card that fifty others point to still shows a thread you can follow, not a burst
+  const all = ns.map(() => [])
+  for (const e of edges) { all[e.a].push([e.b, e.s]); all[e.b].push([e.a, e.s]) }
+  ns.forEach((n, i) => { n.nb = all[i].sort((x, y) => y[1] - x[1]).slice(0, 6).map(x => x[0]) })
   CST.edges = edges
   CST.alpha = Math.max(CST.alpha, .9)
   cstGroups()
+  cstFocusBar()
 }
 // Clusters: who is linked to whom, settled by passing labels along the lines (each card joins the cluster most of its links are in),
-// started from the groups Dailies' own search found when it has read the library. Each cluster gets a place of its own in space,
+// started from the groups Dailies' own search found when it has read the library. Each cluster gets a place of its own on the map,
 // a soft colour and a name: Dailies' group name, else the hashtag, keyword or app most of its cards share.
 function cstGroups() {
   const ns = CST.nodes, N = ns.length, adj = ns.map(() => [])
@@ -12270,7 +12317,7 @@ function cstGroups() {
     return { nodes, name: cstName(nodes, used), hue: CST_HUES[i % CST_HUES.length] }
   })
   if (CST.fresh || CST.replace) {
-    const from = CST.replace && !CST.fresh ? new Map(ns.map(n => [n, [n.x, n.y, n.z]])) : null
+    const from = CST.replace && !CST.fresh ? new Map(ns.map(n => [n, [n.x, n.y]])) : null
     CST.fresh = CST.replace = false
     cstPlace()
     if (from) CST.tw = { t0: CST.t, from } // cards glide from where they were to their new cluster
@@ -12293,19 +12340,22 @@ function cstName(nodes, used) {
   if (top && top[1] >= k * .6 && !used.has('src:' + top[0])) { used.add('src:' + top[0]); return info(top[0]).label }
   return ''
 }
-// a first layout: each cluster around its own point, spread over a flattened sphere; loners on a wider shell
+// a first layout: each cluster around its own point, the biggest in the middle and the rest spiralling out (like seeds in a
+// sunflower, so none sits on another); loners on a ring outside
 function cstPlace() {
-  const L = CST.labels, N = CST.nodes.length, R = 1.5 * Math.cbrt(N) + 2, ga = Math.PI * (3 - Math.sqrt(5))
+  const L = CST.labels, N = CST.nodes.length, ga = Math.PI * (3 - Math.sqrt(5))
+  let cum = 0
   L.forEach((l, i) => {
-    const y = L.length > 1 ? 1 - 2 * (i + .5) / L.length : 0, rr = Math.sqrt(1 - y * y), th = ga * i
-    const cx = R * rr * Math.cos(th), cy = R * y * .55, cz = R * rr * Math.sin(th), spread = .9 * Math.cbrt(l.nodes.length)
+    const r = i ? 1.9 * Math.sqrt(cum + l.nodes.length / 2) : 0, th = ga * i, cx = r * Math.cos(th), cy = r * Math.sin(th) * .8, spread = 1.05 * Math.sqrt(l.nodes.length)
+    cum += l.nodes.length
     for (const n of l.nodes) {
-      const u = cstRand(n.id, 'pu'), v = cstRand(n.id, 'pv'), w = Math.cbrt(cstRand(n.id, 'pw')), t = 2 * Math.PI * u, p = Math.acos(2 * v - 1)
-      n.x = cx + spread * w * Math.sin(p) * Math.cos(t); n.y = cy + spread * w * Math.cos(p); n.z = cz + spread * w * Math.sin(p) * Math.sin(t)
-      n.vx = n.vy = n.vz = 0
+      const t = 2 * Math.PI * cstRand(n.id, 'pu'), w = Math.sqrt(cstRand(n.id, 'pw'))
+      n.x = cx + spread * w * Math.cos(t); n.y = cy + spread * w * Math.sin(t)
+      n.vx = n.vy = 0
     }
   })
-  for (const n of CST.nodes) if (n.g < 0) { const t = 2 * Math.PI * cstRand(n.id, 'lu'), p = Math.acos(2 * cstRand(n.id, 'lv') - 1); n.x = R * 1.35 * Math.sin(p) * Math.cos(t); n.y = R * .9 * Math.cos(p); n.z = R * 1.35 * Math.sin(p) * Math.sin(t) }
+  const R = 1.9 * Math.sqrt(cum) + 3
+  for (const n of CST.nodes) if (n.g < 0) { const t = 2 * Math.PI * cstRand(n.id, 'lu'); n.x = R * Math.cos(t); n.y = R * .8 * Math.sin(t); n.vx = n.vy = 0 }
   CST.alpha = 1
 }
 // ---- the layout: lines pull look-alikes together, every card keeps a little room around it, a gentle pull to the middle
@@ -12315,125 +12365,129 @@ function cstTick() {
   for (const e of CST.edges) {
     const p = ns[e.a], q = ns[e.b]
     if (!p || !q) continue
-    const dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z, d = Math.hypot(dx, dy, dz) || .01
-    const f = (d - (1.2 + (1 - e.s) * 1.4)) / d * .05 * a * (.4 + e.s) * (p.g === q.g ? 1 : .12) // (lines between clusters pull only a little, so clusters stay apart)
-    p.vx += dx * f; p.vy += dy * f; p.vz += dz * f; q.vx -= dx * f; q.vy -= dy * f; q.vz -= dz * f
+    const dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || .01
+    const f = (d - (1.5 + (1 - e.s) * 1.6)) / d * .05 * a * (.4 + e.s) * (p.g === q.g ? 1 : .12) // (lines between clusters pull only a little, so clusters stay apart)
+    p.vx += dx * f; p.vy += dy * f; q.vx -= dx * f; q.vy -= dy * f
   }
-  const push = (p, q) => { // room around every card; clusters keep a wider berth from each other
-    const dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z, d2 = dx * dx + dy * dy + dz * dz, same = p.g === q.g && p.g >= 0
-    if (d2 > (same ? 9 : 81)) return
-    const f = (same ? -1.1 : -2.6) * a / (d2 + .4)
-    p.vx += dx * f; p.vy += dy * f; p.vz += dz * f; q.vx -= dx * f; q.vy -= dy * f; q.vz -= dz * f
+  const push = (p, q) => { // room around every card (flat cards can't pass behind each other); clusters keep a wider berth
+    const dx = q.x - p.x, dy = q.y - p.y, d2 = dx * dx + dy * dy, same = p.g === q.g && p.g >= 0
+    if (d2 > (same ? 5.3 : 12.25)) return
+    const f = (same ? -1.1 : -1.8) * a / (d2 + .3)
+    p.vx += dx * f; p.vy += dy * f; q.vx -= dx * f; q.vy -= dy * f
   }
-  if (N <= 1200) { for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) push(ns[i], ns[j]) }
+  if (N <= 700) { for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) push(ns[i], ns[j]) }
   else for (let i = 0; i < N; i++) for (let k = 0; k < 40; k++) { const j = (i * 7919 + k * 104729 + CST.ticks * 31) % N; if (j !== i) push(ns[i], ns[j]) }
   for (const l of CST.labels) { // a cluster holds together, so what its name says is where it sits
-    let x = 0, y = 0, z = 0
-    for (const n of l.nodes) { x += n.x; y += n.y; z += n.z }
-    x /= l.nodes.length; y /= l.nodes.length; z /= l.nodes.length
-    for (const n of l.nodes) { n.vx += (x - n.x) * .04 * a; n.vy += (y - n.y) * .04 * a; n.vz += (z - n.z) * .04 * a }
+    let x = 0, y = 0
+    for (const n of l.nodes) { x += n.x; y += n.y }
+    x /= l.nodes.length; y /= l.nodes.length
+    for (const n of l.nodes) { n.vx += (x - n.x) * .04 * a; n.vy += (y - n.y) * .04 * a }
   }
   for (const n of ns) {
-    n.vx -= n.x * .003 * a; n.vy -= n.y * .007 * a; n.vz -= n.z * .003 * a // (flatter than round, like a galaxy: easier to take in on a wide screen)
-    n.vx *= .8; n.vy *= .8; n.vz *= .8
-    n.x += n.vx; n.y += n.vy; n.z += n.vz
+    n.vx -= n.x * .005 * a; n.vy -= n.y * .0075 * a // (a little wider than tall, like a screen)
+    n.vx *= .8; n.vy *= .8
+    n.x += n.vx; n.y += n.vy
   }
   CST.ticks = (CST.ticks || 0) + 1
   CST.alpha *= .988
   if (CST.ticks % 20 === 0) cstLabelPlaces()
 }
-function cstLabelPlaces() {
+function cstLabelPlaces() { // a cluster's name sits just above its top card
   for (const l of CST.labels) {
-    let x = 0, y = 0, z = 0, top = -1e9
-    for (const n of l.nodes) { x += n.x; y += n.y; z += n.z; top = Math.max(top, n.y) }
-    const k = l.nodes.length
-    l.x = x / k; l.y = y / k; l.z = z / k
+    let x = 0, top = 1e9
+    for (const n of l.nodes) { x += n.x; top = Math.min(top, n.y - n.h / 2) }
+    l.x = x / l.nodes.length; l.y = top - .25
   }
 }
-function cstSpread() { // how far the cards reach from their middle (most of them; a few strays don't count)
+function cstSpread() { // where the cards are and how far they reach (most of them; a few strays don't count)
   const ns = CST.nodes
-  if (!ns.length) return { x: 0, y: 0, z: 0, r: 4 }
-  let x = 0, y = 0, z = 0
-  for (const n of ns) { x += n.x; y += n.y; z += n.z }
-  x /= ns.length; y /= ns.length; z /= ns.length
-  const ds = ns.map(n => Math.hypot(n.x - x, n.y - y, n.z - z)).sort((a, b) => a - b)
-  return { x, y, z, r: Math.max(3, ds[Math.floor(ds.length * .96)] || 3) }
+  if (!ns.length) return { x: 0, y: 0, rx: 4, ry: 4 }
+  let x = 0, y = 0
+  for (const n of ns) { x += n.x; y += n.y }
+  x /= ns.length; y /= ns.length
+  const q = a => a.sort((p, r) => p - r)[Math.floor(a.length * .96)] || 3
+  return { x, y, rx: Math.max(3, q(ns.map(n => Math.abs(n.x - x)))), ry: Math.max(3, q(ns.map(n => Math.abs(n.y - y)))) }
 }
-const cstFitK = () => Math.max(1.9, 2.4 * Math.min(CST.W, CST.H) / (CST.W || 1)) // (a tall phone screen needs to stand further back to see the width)
-const cstFitDist = () => cstSpread().r * cstFitK() + 2
+const cstFitK = (s = cstSpread()) => Math.max(2, Math.min(CST.W / (2 * s.rx + 2.5), (CST.H - CST.top - 30) / (2 * s.ry + 3)))
+const cstKMax = () => 240 * CST.ck
+const cstKMin = () => Math.min(cstFitK() * .5, 6)
+function cstFocusK(n) { // close enough that the card and its nearest few fill the screen (one far off in another cluster shows as a line running off the edge)
+  const ds = n.nb.map(j => CST.nodes[j]).filter(Boolean).map(q => Math.hypot(q.x - n.x, q.y - n.y)).sort((a, b) => a - b)
+  const r = Math.max(1.2, (ds[Math.min(ds.length - 1, 2)] || 0) + .8)
+  return Math.max(cstFitK(), 48 * CST.ck, Math.min(150 * CST.ck, Math.min(CST.W, CST.H - CST.top - 90) * .5 / r))
+}
 
-// ---- camera: eases to where it's sent, follows the layout while you haven't zoomed, drifts slowly when left alone
+// ---- camera: eases to where it's sent; otherwise follows the card you're on, or keeps everything in view, until you move it
 function cstCamera(dt) {
-  const c = CST.cam, k = 1 - Math.exp(-dt / 260)
+  const c = CST.cam, e = 1 - Math.exp(-dt / 240)
   if (CST.aim) {
-    const a = CST.aim, p = Math.min(1, (CST.t - a.t0) / a.dur), e = p < .5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2
-    for (const key of ['tx', 'ty', 'tz', 'dist', 'yaw', 'pitch']) if (a[key] != null) c[key] = a.from[key] + (a[key] - a.from[key]) * e
+    const a = CST.aim, p = Math.min(1, (CST.t - a.t0) / a.dur), s = p < .5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2
+    c.x = a.from.x + (a.x - a.from.x) * s; c.y = a.from.y + (a.y - a.from.y) * s
+    c.k = Math.exp(Math.log(a.from.k) + (Math.log(a.k) - Math.log(a.from.k)) * s) // (zoom eases evenly, however far)
     if (p >= 1) CST.aim = null
+  } else if (CST.focus && CST.follow) {
+    const n = CST.focus
+    c.x += (n.x - c.x) * e; c.y += (n.y - c.y) * e; c.k += (cstFocusK(n) - c.k) * e * .6
   } else if (CST.fit) {
     const s = cstSpread()
-    c.tx += (s.x - c.tx) * k; c.ty += (s.y - c.ty) * k; c.tz += (s.z - c.tz) * k
-    c.dist += (s.r * cstFitK() + 2 - c.dist) * k * .6
-  }
-  if (!CST.pts.size) {
-    CST.spin *= Math.exp(-dt / 600)
-    CST.idle += dt
-    c.yaw += CST.spin * dt / 16 + (CST.idle > 2500 && !CST.hover && !CST.aim ? .00005 * dt * Math.min(1, (CST.idle - 2500) / 2000) : 0)
+    c.x += (s.x - c.x) * e; c.y += (s.y - c.y) * e; c.k += (cstFitK(s) - c.k) * e * .6
+  } else if (CST.glide && !CST.pts.size) { // a flick keeps drifting a moment
+    const g = CST.glide, d = Math.exp(-dt / 280)
+    c.x -= g.vx * dt / c.k; c.y -= g.vy * dt / c.k; g.vx *= d; g.vy *= d
+    if (Math.abs(g.vx) + Math.abs(g.vy) < .01) CST.glide = null
   }
 }
-function cstAim(to, dur = 700) {
-  const c = CST.cam
-  CST.aim = { ...to, from: { ...c }, t0: CST.t, dur }
-  if (to.yaw != null) { const d = ((to.yaw - c.yaw) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI; CST.aim.yaw = c.yaw + d } // the short way round
+function cstAim(to, dur = 700) { CST.aim = { ...to, from: { ...CST.cam }, t0: CST.t, dur } }
+const cstOX = () => CST.W / 2, cstOY = () => CST.top + (CST.H - CST.top) / 2
+const cstWorld = (x, y) => [CST.cam.x + (x - cstOX()) / CST.cam.k, CST.cam.y + (y - cstOY()) / CST.cam.k]
+function cstZoomAt(x, y, k) { // zoom keeping the point under the pointer still
+  const c = CST.cam, [wx, wy] = cstWorld(x, y)
+  c.k = Math.min(cstKMax(), Math.max(cstKMin(), k))
+  c.x = wx - (x - cstOX()) / c.k; c.y = wy - (y - cstOY()) / c.k
 }
 
 // ---- drawing
 function cstProject() {
-  const c = CST.cam, cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch)
-  const f = Math.min(CST.W, CST.H) * 1.05, ox = CST.W / 2, oy = CST.H / 2
-  CST.f = f
+  const c = CST.cam, k = c.k, ox = cstOX(), oy = cstOY(), W = CST.W, H = CST.H
   const tw = CST.tw ? Math.min(1, (CST.t - CST.tw.t0) / 1400) : 1, te = 1 - (1 - tw) ** 3
   if (tw >= 1) CST.tw = null
-  const proj = (x, y, z, o) => {
-    const fr = CST.tw && CST.tw.from.get(o)
-    if (fr) { x = fr[0] + (x - fr[0]) * te; y = fr[1] + (y - fr[1]) * te; z = fr[2] + (z - fr[2]) * te }
-    x -= c.tx; y -= c.ty; z -= c.tz
-    const x1 = x * cy - z * sy, z1 = x * sy + z * cy, y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp, zz = z2 + c.dist
-    o.pz = zz; o.vis = zz > .4
-    if (o.vis) { o.px = ox + f * x1 / zz; o.py = oy - f * y2 / zz; o.ps = f / zz }
+  const m = 2 * k * CST.ck // (a card just off the edge still counts, so it slides in whole)
+  for (const n of CST.nodes) {
+    let x = n.x, y = n.y
+    const fr = CST.tw && CST.tw.from.get(n)
+    if (fr) { x = fr[0] + (x - fr[0]) * te; y = fr[1] + (y - fr[1]) * te }
+    n.px = ox + (x - c.x) * k; n.py = oy + (y - c.y) * k; n.ps = k
+    n.vis = n.px > -m && n.px < W + m && n.py > -m && n.py < H + m
   }
-  for (const n of CST.nodes) proj(n.x, n.y, n.z, n)
-  for (const l of CST.labels) if (l.x != null) proj(l.x, l.y + 1.2, l.z, l)
+  for (const l of CST.labels) if (l.x != null) { l.px = ox + (l.x - c.x) * k; l.py = oy + (l.y - c.y) * k; l.vis = l.px > -200 && l.px < W + 200 && l.py > -40 && l.py < H + 40 }
 }
-function cstFade(z) { const d = CST.cam.dist; return Math.max(.08, Math.min(1, 1.35 - (z - d * .25) / (d * 1.6))) }
+// the card you're on (or under the pointer), the ones it's joined to, and theirs: how lit each card is
+function cstRings() {
+  const lit = CST.focus || CST.hover, ns = CST.nodes
+  if (!lit) return null
+  const one = new Set([lit, ...lit.nb.map(j => ns[j]).filter(Boolean)]), two = new Set()
+  if (CST.focus) for (const n of one) for (const j of n.nb) { const q = ns[j]; if (q && !one.has(q)) two.add(q) }
+  return { lit, one, two }
+}
 function cstDraw() {
-  const g = CST.g, W = CST.W, H = CST.H, C = CST.colors, ns = CST.nodes, hov = CST.hover, M = CST.match
+  const g = CST.g, W = CST.W, H = CST.H, C = CST.colors, ns = CST.nodes, M = CST.match
   g.setTransform(CST.dpr, 0, 0, CST.dpr, 0, 0)
   g.clearRect(0, 0, W, H)
-  // far-off dust: turns with the camera, so moving feels like moving
-  const c = CST.cam, cy = Math.cos(c.yaw), sy = Math.sin(c.yaw), cp = Math.cos(c.pitch), sp = Math.sin(c.pitch), f = CST.f
-  g.fillStyle = C.on
-  for (const [x, y, z, a] of CST.stars) {
-    const x1 = x * cy - z * sy, z1 = x * sy + z * cy, y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp
-    if (z2 < .15) continue
-    g.globalAlpha = a * .32
-    const s = a > .8 ? 1.6 : 1
-    g.fillRect(W / 2 + f * .55 * x1 / z2, H / 2 - f * .55 * y2 / z2, s, s)
-  }
   if (CST.fresh) { // the first visit, while the clusters are worked out (a moment; a few seconds for thousands)
     g.globalAlpha = .7; g.fillStyle = C.on; g.font = `400 13px ${C.font}`; g.textAlign = 'center'
     g.fillText('Arranging your references…', W / 2, H / 2)
     g.globalAlpha = 1
     return
   }
-  const near = hov ? new Set([hov, ...hov.nb.map(j => ns[j])]) : null
-  const dim = n => (M && !M.has(n.id) ? .1 : 1) * (near && !near.has(n) ? .35 : 1)
+  const R = cstRings(), rank = n => !R ? 0 : n === R.lit ? 3 : R.one.has(n) ? 2 : R.two.has(n) ? 1 : 0
+  const dim = n => (M && !M.has(n.id) ? .1 : 1) * (!R ? 1 : R.one.has(n) ? 1 : R.two.has(n) ? .5 : CST.focus ? .14 : .35)
   // lines: grouped by strength so thousands draw in a few strokes; a cluster's own lines take its colour
   const buckets = new Map()
   for (const e of CST.edges) {
     const p = ns[e.a], q = ns[e.b]
-    if (!p || !q || !p.vis || !q.vis) continue
-    if (near && (p === hov || q === hov)) continue
-    const own = p.g >= 0 && p.g === q.g, a = Math.min(cstFade(p.pz), cstFade(q.pz)) * (own ? .14 + .4 * e.s : .03 + .07 * e.s) * Math.min(dim(p), dim(q)) // (lines between clusters stay faint)
+    if (!p || !q || (!p.vis && !q.vis)) continue
+    if (R && (p === R.lit || q === R.lit)) continue
+    const own = p.g >= 0 && p.g === q.g, a = (own ? .16 + .4 * e.s : .04 + .08 * e.s) * Math.min(dim(p), dim(q)) // (lines between clusters stay faint)
     if (a < .012) continue
     const col = own ? CST.labels[p.g].hue : C.on, key = col + '|' + Math.round(a * 40)
     let b = buckets.get(key)
@@ -12447,28 +12501,31 @@ function cstDraw() {
     for (let i = 0; i < b.segs.length; i += 2) { g.moveTo(b.segs[i].px, b.segs[i].py); g.lineTo(b.segs[i + 1].px, b.segs[i + 1].py) }
     g.stroke()
   }
-  if (hov && hov.vis) { // the card under the pointer: its lines light up
-    g.globalAlpha = .9; g.strokeStyle = C.accent; g.lineWidth = 1.5
+  if (R) { // the threads of the card you're on: lit
+    g.globalAlpha = .9; g.strokeStyle = C.accent; g.lineWidth = 1.6
     g.beginPath()
-    for (const j of hov.nb) { const q = ns[j]; if (q && q.vis) { g.moveTo(hov.px, hov.py); g.lineTo(q.px, q.py) } }
+    for (const j of R.lit.nb) { const q = ns[j]; if (q) { g.moveTo(R.lit.px, R.lit.py); g.lineTo(q.px, q.py) } }
     g.stroke()
   }
-  // cards, far ones first
-  const vis = ns.filter(n => n.vis).sort((a, b) => b.pz - a.pz)
+  // cards: the lit ones last, so they sit on top
+  const vis = ns.filter(n => n.vis)
+  if (R) vis.sort((a, b) => rank(a) - rank(b))
   for (const n of vis) {
-    n.s += ((n === hov ? 1.18 : 1) - n.s) * .25
-    const w = n.ps * n.s * CST.ck, h = w * n.h, a = cstFade(n.pz) * dim(n)
-    if (w < 2.2) { // too far to see a picture: a point of its colour
+    const want = n === CST.hover ? 1.12 : n === CST.focus ? 1.08 : 1
+    n.s += (want - n.s) * .25
+    if (Math.abs(want - n.s) > .003) CST.dirty = true // (still growing or shrinking: another frame)
+    const w = n.ps * n.s * CST.ck, h = w * n.h, a = dim(n)
+    if (w < 3) { // too far out to see a picture: a dot of its colour
       g.globalAlpha = a; g.fillStyle = cstDot(n)
-      g.fillRect(n.px - 1, n.py - 1, 2, 2)
+      g.fillRect(n.px - 1.25, n.py - 1.25, 2.5, 2.5)
       continue
     }
     g.globalAlpha = a
     const tex = (w * CST.dpr > CST.texW * 1.3 && cstBig(n)) || n.tex
     if (tex) g.drawImage(tex, n.px - w / 2, n.py - h / 2, w, h)
     else { g.fillStyle = cstDot(n); g.fillRect(n.px - w / 2, n.py - h / 2, w, h) }
-    if (M && M.has(n.id) || n === hov) {
-      g.globalAlpha = n === hov ? 1 : .8 * a; g.strokeStyle = C.accent; g.lineWidth = n === hov ? 2 : 1.5
+    if ((M && M.has(n.id)) || n === CST.hover || n === CST.focus) {
+      g.globalAlpha = n === CST.focus || n === CST.hover ? 1 : .8 * a; g.strokeStyle = C.accent; g.lineWidth = n === CST.focus ? 2.2 : n === CST.hover ? 2 : 1.5
       g.beginPath(); g.roundRect(n.px - w / 2 - 3, n.py - h / 2 - 3, w + 6, h + 6, Math.max(3, w * .09)); g.stroke()
     }
   }
@@ -12476,8 +12533,7 @@ function cstDraw() {
   g.font = `600 13px ${C.font}`; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = C.bg
   for (const l of CST.labels) {
     if (!l.vis || l.px == null || !l.name) continue
-    const a = cstFade(l.pz) * (M || near ? .35 : .95)
-    if (a < .1) continue
+    const a = M || R ? .35 : .95
     const t = l.name.length > 34 ? l.name.slice(0, 32) + '…' : l.name
     g.globalAlpha = a * .8; g.strokeText(t, l.px, l.py) // a soft edge in the background colour keeps the name readable over lines
     g.globalAlpha = a; g.fillStyle = l.hue
@@ -12487,15 +12543,16 @@ function cstDraw() {
 }
 const cstDot = n => n.dot ||= (n.r.pal && n.r.pal[0] && n.r.pal[0].split(':')[0]) || (n.r.image ? '#555' : CST.colors.card)
 
-// ---- the pictures: small ones for every card (nearest first), sharp ones for the few you fly close to
+// ---- the pictures: small ones for every card (those on screen first), sharp ones for the few you zoom close to
 function cstTexLoad() {
+  const mx = CST.W / 2, my = cstOY(), far = n => n.vis ? Math.hypot(n.px - mx, n.py - my) : 1e9
   while (CST.loading < 6 && CST.queue.length) {
     let bi = 0
-    for (let i = 1; i < Math.min(CST.queue.length, 60); i++) if ((CST.queue[i].pz || 1e9) < (CST.queue[bi].pz || 1e9)) bi = i
+    for (let i = 1; i < Math.min(CST.queue.length, 60); i++) if (far(CST.queue[i]) < far(CST.queue[bi])) bi = i
     const n = CST.queue.splice(bi, 1)[0]
     if (n.tex || !CST.byId.has(n.id)) continue
     CST.loading++
-    cstPicture(n.r, CST.texW, n.h).then(c => { n.tex = c }).catch(() => { n.tex = cstTextCard(n.r, CST.texW, n.h) }).finally(() => CST.loading--)
+    cstPicture(n.r, CST.texW, n.h).then(c => { n.tex = c }).catch(() => { n.tex = cstTextCard(n.r, CST.texW, n.h) }).finally(() => { CST.loading--; CST.dirty = true })
   }
 }
 function cstBig(n) {
@@ -12503,7 +12560,7 @@ function cstBig(n) {
   if (!n.bigAsk && n.r.image) {
     n.bigAsk = true
     cstPicture(n.r, 560, n.h).then(c => {
-      n.bigTex = c; CST.big.push(n)
+      n.bigTex = c; CST.big.push(n); CST.dirty = true
       while (CST.big.length > 36) { const o = CST.big.shift(); o.bigTex = null; o.bigAsk = false }
     }).catch(() => {}).finally(() => { if (!n.bigTex) n.bigAsk = false })
   }
@@ -12543,6 +12600,40 @@ function cstTextCard(r, tw, hr) { // notes and links without a picture: their wo
   return c
 }
 
+// ---- following a thread
+function cstFocus(n) {
+  const was = CST.focus
+  if (was && was !== n) {
+    const at = CST.trail.indexOf(n.id)
+    if (at >= 0) CST.trail = CST.trail.slice(0, at) // stepping back along the trail
+    else { CST.trail = CST.trail.filter(id => id !== was.id); CST.trail.push(was.id); if (CST.trail.length > 8) CST.trail.shift() }
+  }
+  CST.focus = n; CST.follow = true; CST.fit = false; CST.aim = null; CST.glide = null; CST.dirty = true
+  $('#cst-hint').classList.add('gone')
+  cstFocusBar()
+}
+function cstUnfocus() { CST.focus = null; CST.follow = false; CST.dirty = true; cstFocusBar() }
+function cstOpenCard(n) { // in the big view, ← → walk through this card and the ones it's joined to
+  cstTip(null)
+  openDetail(n.id, [n.r, ...n.nb.map(j => CST.nodes[j] && CST.nodes[j].r).filter(Boolean)])
+}
+function cstFocusBar() {
+  const bar = $('#cst-focus'), n = CST.focus
+  if (!CST.on || !n) { bar.hidden = true; return }
+  const thumb = r => r.image ? `<img alt="" src="${esc(wallSrc(r))}"${focusAttr(r)}>` : `<i>${esc(shortTitle(r).slice(0, 1))}</i>`
+  const trail = CST.trail.slice(-5).map(id => CST.byId.get(id)).filter(Boolean)
+  const k = n.nb.length
+  bar.innerHTML = (trail.length ? `<div class="cst-trail" aria-label="The way you came">${trail.map(t => `<button type="button" data-id="${esc(t.id)}" title="Back to ${esc(shortTitle(t.r).slice(0, 60))}">${thumb(t.r)}</button>`).join('<span aria-hidden="true">›</span>')}<span aria-hidden="true">›</span></div>` : '') +
+    `<div class="cst-cur"><span class="cst-th">${thumb(n.r)}</span><span class="cst-tx"><b>${esc(shortTitle(n.r))}</b><span>${k ? (k === 1 ? '1 close match' : k + ' close matches') : 'Nothing close to it yet'}</span></span></div>` +
+    `<button type="button" class="cst-open" data-open>Open</button>`
+  bar.hidden = false
+}
+$('#cst-focus').addEventListener('click', e => {
+  if (e.target.closest('[data-open]')) { if (CST.focus) cstOpenCard(CST.focus); return }
+  const b = e.target.closest('[data-id]'), n = b && CST.byId.get(b.dataset.id)
+  if (n) cstFocus(n)
+})
+
 // ---- moving around
 function cstLoop(now) {
   CST.raf = requestAnimationFrame(cstLoop)
@@ -12552,19 +12643,28 @@ function cstLoop(now) {
 }
 function cstFrame(dt) {
   CST.t += dt
+  if (!CST.manual && stack.length && stack[stack.length - 1].el.id !== 'cst') return // the big view covers it: nothing to draw
+  const c = CST.cam, was = [c.x, c.y, c.k]
+  const moving = CST.alpha >= .004 && !CST.fresh
   cstTick(); cstTick()
   cstCamera(dt)
+  const still = Math.abs(c.x - was[0]) * c.k < .05 && Math.abs(c.y - was[1]) * c.k < .05 && Math.abs(c.k - was[2]) < .002
+  // settled, the camera still and nothing new: leave the picture as it is (a phone's battery thanks you)
+  if (!CST.dirty && !moving && still && !CST.tw && !CST.fresh && !CST.aim && !CST.queue.length && !CST.loading) return
+  CST.dirty = false
   cstProject()
   cstDraw()
   cstTexLoad()
 }
 function cstPick(x, y, pad = 0) { // pad: a finger gets a few pixels of slack around small cards (then the nearest one wins)
+  const R = cstRings()
   let best = null, bd = 1e9
   for (const n of CST.nodes) {
-    if (!n.vis || n.ps < 2.2 || (CST.match && !CST.match.has(n.id))) continue
+    if (!n.vis || n.ps * CST.ck < 3 || (CST.match && !CST.match.has(n.id))) continue
     const w = n.ps * n.s * CST.ck / 2, h = w * n.h, dx = Math.abs(x - n.px), dy = Math.abs(y - n.py)
     if (dx > w + pad || dy > h + pad) continue
-    const d = dx <= w && dy <= h ? n.pz - 1e6 : Math.hypot(Math.max(0, dx - w), Math.max(0, dy - h)) // (right on a card: the front one; near cards: the closest)
+    const top = !R ? 0 : n === R.lit ? 3 : R.one.has(n) ? 2 : R.two.has(n) ? 1 : 0
+    const d = dx <= w && dy <= h ? -1e6 - top : Math.hypot(Math.max(0, dx - w), Math.max(0, dy - h)) // (right on a card: the one drawn on top; near cards: the closest)
     if (d < bd) { bd = d; best = n }
   }
   return best
@@ -12578,97 +12678,108 @@ function cstTip(n, x, y) {
   tip.style.left = Math.min(CST.W - r.width - 12, x + 16) + 'px'
   tip.style.top = Math.min(CST.H - r.height - 12, y + 18) + 'px'
 }
-function cstOpenCard(n) {
-  CST.fit = false
-  cstAim({ tx: n.x, ty: n.y, tz: n.z, dist: 3.4 + n.h }, 650)
-  cstTip(null)
-  setTimeout(() => { if (CST.on) openDetail(n.id, [n.id, ...n.nb.map(j => CST.nodes[j] && CST.nodes[j].id).filter(Boolean)]) }, 560)
-}
+const cstMoved = () => { CST.fit = false; CST.follow = false; CST.aim = null; clearTimeout(CST.fitT) } // you took the camera: it stays where you put it
 {
   const cv = $('#cst-cv'), xy = e => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top] }
   cv.addEventListener('pointerdown', e => {
     if (e.isPrimary) CST.pts.clear() // a new touch or click starts fresh, whatever an earlier gesture left behind
+    if (e.pointerType !== 'mouse') e.preventDefault() // (no copy-cat mouse click after a tap, landing on the big view or the bar that just opened)
     cv.setPointerCapture(e.pointerId)
     const [x, y] = xy(e)
     CST.pts.set(e.pointerId, { x, y })
-    if (CST.pts.size === 1) CST.drag = { x, y, moved: 0 }
+    if (CST.pts.size === 1) CST.drag = { x, y, moved: 0, t: performance.now() }
     else CST.drag && (CST.drag.moved = 99) // two fingers: a pinch, never a tap
-    CST.spin = 0; CST.idle = 0; CST.aim = null
+    CST.glide = null
   })
   cv.addEventListener('pointermove', e => {
     const [x, y] = xy(e), p = CST.pts.get(e.pointerId)
-    CST.idle = 0
     if (!p) { // just moving over it: which card is under the pointer
+      if (e.pointerType === 'touch') return
       const n = cstPick(x, y)
+      if (n !== CST.hover) CST.dirty = true
       CST.hover = n
       cv.style.cursor = n ? 'pointer' : 'grab'
       cstTip(n, x, y)
       return
     }
-    if (CST.pts.size === 2) {
-      const [a, b] = [...CST.pts.values()], before = Math.hypot(a.x - b.x, a.y - b.y)
+    if (CST.pts.size === 2) { // pinch: zoom around the middle of the two fingers, and move with them
+      const [a, b] = [...CST.pts.values()], before = Math.hypot(a.x - b.x, a.y - b.y), mx0 = (a.x + b.x) / 2, my0 = (a.y + b.y) / 2
       p.x = x; p.y = y
-      const after = Math.hypot(a.x - b.x, a.y - b.y)
-      if (before > 10 && after > 10) { CST.cam.dist = Math.min(cstFitDist() * 3, Math.max(1.6, CST.cam.dist * before / after)); CST.fit = false }
+      const after = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2
+      if (before > 10 && after > 10) {
+        cstMoved()
+        CST.cam.x -= (mx - mx0) / CST.cam.k; CST.cam.y -= (my - my0) / CST.cam.k
+        cstZoomAt(mx, my, CST.cam.k * after / before)
+      }
       return
     }
-    const dx = x - p.x, dy = y - p.y
+    const dx = x - p.x, dy = y - p.y, now = performance.now(), dt = Math.max(1, now - (CST.drag.t || now))
     p.x = x; p.y = y
     CST.drag.moved += Math.abs(dx) + Math.abs(dy)
-    CST.cam.yaw += dx * .0055
-    CST.cam.pitch = Math.max(-1.35, Math.min(1.35, CST.cam.pitch + dy * .0055))
-    CST.spin = dx * .0055 / 16
-    if (CST.drag.moved > 4) { CST.hover = null; cstTip(null); cv.style.cursor = 'grabbing' }
+    if (CST.drag.moved > 4) {
+      cstMoved()
+      CST.cam.x -= dx / CST.cam.k; CST.cam.y -= dy / CST.cam.k
+      CST.drag.vx = dx / dt; CST.drag.vy = dy / dt; CST.drag.t = now
+      CST.hover = null; cstTip(null); cv.style.cursor = 'grabbing'
+    }
   })
   const up = e => {
-    const tap = CST.drag && CST.drag.moved < 6 && CST.pts.size === 1
+    const d = CST.drag, tap = d && d.moved < 6 && CST.pts.size === 1
     CST.pts.delete(e.pointerId)
     if (CST.pts.size) return
     cv.style.cursor = 'grab'
-    if (tap && e.type === 'pointerup') { const [x, y] = xy(e), n = cstPick(x, y, e.pointerType === 'touch' ? 12 : 0); if (n) cstOpenCard(n) }
+    if (tap && e.type === 'pointerup') {
+      const [x, y] = xy(e), n = cstPick(x, y, e.pointerType === 'touch' ? 12 : 0)
+      if (n) { if (n === CST.focus) cstOpenCard(n); else cstFocus(n) } // first click: follow its threads; on the card you're on: open it
+      else if (CST.focus) cstUnfocus() // empty space: back to the whole map, where you are
+    } else if (d && d.moved > 4 && performance.now() - d.t < 80 && (Math.abs(d.vx) + Math.abs(d.vy)) > .15) CST.glide = { vx: d.vx, vy: d.vy }
     CST.drag = null
   }
   cv.addEventListener('pointerup', up)
   cv.addEventListener('pointercancel', up)
-  cv.addEventListener('pointerleave', () => { if (!CST.pts.size) { CST.hover = null; cstTip(null) } })
-  cv.addEventListener('wheel', e => {
+  cv.addEventListener('pointerleave', () => { if (!CST.pts.size) { CST.hover = null; cstTip(null); CST.dirty = true } })
+  cv.addEventListener('wheel', e => { // a mouse wheel or a trackpad pinch zooms where the pointer is; two fingers on a trackpad move the map
     e.preventDefault()
-    CST.idle = 0; CST.aim = null; CST.fit = false
-    CST.cam.dist = Math.min(cstFitDist() * 3, Math.max(1.6, CST.cam.dist * Math.exp(e.deltaY * (e.ctrlKey ? .012 : .0016))))
-    if (!e.ctrlKey) CST.cam.yaw -= e.deltaX * .003
+    cstMoved(); CST.glide = null; CST.dirty = true
+    const [x, y] = xy(e)
+    const wheel = e.deltaMode !== 0 || (e.deltaX === 0 && Math.abs(e.deltaY) >= 50 && Number.isInteger(e.deltaY)) // (a mouse wheel turns in big whole steps; a trackpad sends small ones, often sideways too)
+    if (e.ctrlKey) cstZoomAt(x, y, CST.cam.k * Math.exp(-e.deltaY * .012))
+    else if (wheel) cstZoomAt(x, y, CST.cam.k * Math.exp(-e.deltaY * (e.deltaMode === 1 ? .05 : .0016)))
+    else { CST.cam.x += e.deltaX / CST.cam.k; CST.cam.y += e.deltaY / CST.cam.k }
   }, { passive: false })
 }
-// find in the constellation: what matches stays lit and the camera goes to it
+// find on the map: what matches stays lit and the view goes to it
 function cstSearch() {
   const q = $('#cst-q').value.trim(), terms = q ? searchTerms(q) : []
   const n = $('#cst-n')
-  if (!terms.length) { CST.match = null; n.textContent = plural(S.refs.length, 'reference'); if (CST.on && !CST.fit) { CST.fit = true; CST.aim = null } return }
+  if (!terms.length) { CST.match = null; CST.dirty = true; n.textContent = plural(S.refs.length, 'reference'); if (CST.on && !CST.fit && !CST.focus && CST.hadMatch) { CST.fit = true; CST.aim = null } CST.hadMatch = false; return }
   const ids = S.refs.filter(r => termsMatch(r, terms)).map(r => r.id)
-  CST.match = new Set(ids)
+  CST.match = new Set(ids); CST.hadMatch = true; CST.dirty = true
   n.textContent = ids.length ? `${ids.length} of ${S.refs.length}` : 'Nothing matches'
+  if (CST.focus) cstUnfocus()
   cstGoToMatch()
 }
 function cstGoToMatch() {
   clearTimeout(CST.matchT)
   if (!CST.on || !CST.match) return
-  if (CST.alpha > .2) { CST.matchT = setTimeout(cstGoToMatch, 400); return } // still settling: go there once it has
+  if (CST.alpha > .2 || CST.fresh) { CST.matchT = setTimeout(cstGoToMatch, 400); return } // still settling: go there once it has
   const hit = [...CST.match].map(id => CST.byId.get(id)).filter(Boolean)
   if (!hit.length) return
-  let x = 0, y = 0, z = 0
-  for (const h of hit) { x += h.x; y += h.y; z += h.z }
-  x /= hit.length; y /= hit.length; z /= hit.length
-  const r = Math.max(1.5, ...hit.map(h => Math.hypot(h.x - x, h.y - y, h.z - z)))
-  CST.fit = false
-  cstAim({ tx: x, ty: y, tz: z, dist: Math.min(cstFitDist(), r * 2.4 + 3) }, 900)
+  let x = 0, y = 0
+  for (const h of hit) { x += h.x; y += h.y }
+  x /= hit.length; y /= hit.length
+  const s = { x, y, rx: Math.max(1.5, ...hit.map(h => Math.abs(h.x - x))), ry: Math.max(1.5, ...hit.map(h => Math.abs(h.y - y))) }
+  CST.fit = false; CST.follow = false
+  cstAim({ x, y, k: Math.min(150 * CST.ck, cstFitK(s)) }, 900)
 }
 let cstSearchT = 0
 $('#cst-q').addEventListener('input', () => { clearTimeout(cstSearchT); cstSearchT = setTimeout(cstSearch, 220) })
-$('#cst-fit').onclick = () => { CST.fit = true; CST.aim = null; const s = cstSpread(); cstAim({ tx: s.x, ty: s.y, tz: s.z, dist: s.r * cstFitK() + 2 }, 800); setTimeout(() => { CST.fit = true }, 820) }
-// THE SWITCH. Rohit, 25 Oct: "too much… we will not launch this in the first draft, but we can use this as a later-on tool".
-// false = no Constellation button, so none of the code above ever runs (the count keeps its pill). true = the button is back.
-const CONSTELLATION = false
+$('#cst-fit').onclick = () => { cstUnfocus(); CST.glide = null; const s = cstSpread(); cstAim({ x: s.x, y: s.y, k: cstFitK(s) }, 800); clearTimeout(CST.fitT); CST.fitT = setTimeout(() => { CST.fit = true }, 820) }
+// THE SWITCH. Rohit, 25 Oct: the 3D version was "too much" for the first draft; 30 Nov: back, as this flat map.
+// false = no Constellation button and no "See connections", so none of the code above ever runs.
+const CONSTELLATION = true
 $('#gb-cst').hidden = !CONSTELLATION
-$('#gb-cst').onclick = cstOpen
+$('#gb-cst').onclick = () => cstOpen()
 function fillLooks(r) {
   fillPalette(r)
   fillSuggestions(r)
@@ -12689,12 +12800,21 @@ function fillLooks(r) {
     $('#d-keys').innerHTML = seen.map(k => `<button type="button" class="kchip" data-k="${esc(k)}">${esc(k)}</button>`).join('')
   }
   const sims = S.refs.filter(x => x.id !== r.id && x.image).map(x => [x, similarity(r, x)]).filter(x => x[1] > .12).sort((a, b) => b[1] - a[1]).slice(0, 6)
-  $('#d-sim-wrap').hidden = !sims.length
-  $('#d-sim').innerHTML = sims.map(([x]) => `<button type="button" data-id="${esc(x.id)}" title="${esc(titleOf(x).slice(0, 80))}"><img alt="" loading="lazy" src="${esc(wallSrc(x))}"${focusAttr(x)}></button>`).join('')
+  $('#d-sim-wrap').hidden = !sims.length && !CONSTELLATION // (with the map on, the row stays for "See connections", even with no pictures alike)
+  $('#d-sim-web').hidden = !CONSTELLATION
+  $('#d-sim-all').hidden = !sims.length
+  $('#d-sim').innerHTML = !sims.length ? '<p class="sim-none">No pictures look like this one yet.</p>' : sims.map(([x]) => `<button type="button" data-id="${esc(x.id)}" title="${esc(titleOf(x).slice(0, 80))}"><img alt="" loading="lazy" src="${esc(wallSrc(x))}"${focusAttr(x)}></button>`).join('')
 }
-$('#d-keys').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; closeTop(); $('#q').value = b.dataset.k; S.q = b.dataset.k; S.smart = null; S.similar = null; render() })
+const cstLeaveAll = () => { while (stack.length) closeTop() } // (from a big view on top of the map: back to the wall, where the result is)
+$('#d-keys').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; if (CST.on) cstLeaveAll(); else closeTop(); $('#q').value = b.dataset.k; S.q = b.dataset.k; S.smart = null; S.similar = null; render() })
 $('#d-sim').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (!b) return; flushNote(); S.detail = b.dataset.id; fillDetail(byId(b.dataset.id)) })
-$('#d-sim-all').onclick = () => showSimilar(S.detail)
+$('#d-sim-all').onclick = () => { const id = S.detail; if (CST.on) cstLeaveAll(); showSimilar(id) }
+$('#d-sim-web').onclick = () => { // from the big view: the map, with this reference in the middle and its threads lit
+  const id = S.detail
+  flushNote()
+  if (CST.on) { closeTop(); const n = CST.byId.get(id); if (n) cstFocus(n); return } // (the big view was opened from the map: back to it)
+  closeTop(); cstOpen(id)
+}
 
 // ---- duplicates: the same picture saved more than once (a re-pin under a new link) or the same link twice
 // a picture's fingerprint: its size and its five main colours, read the same way the Colours section reads them
