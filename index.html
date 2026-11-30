@@ -2315,6 +2315,19 @@ body.notes-mode .top { border-bottom-color: var(--line-2); }
 #canvas-view.lib-open .cv-hint .btn { visibility: hidden; } /* the panel is already open */
 .cv-drawer { position: absolute; right: 0; top: 0; bottom: 0; width: var(--lib-w, 340px); max-width: 92%; z-index: 6; display: flex; flex-direction: column; gap: 12px; padding: 14px 14px 12px; background: var(--bg); border-left: 1px solid var(--line-2); }
 .cv-drawer .hint { margin: 0; }
+/* board tools (30 Nov): the "+" on the toolbar, its menu and the Arrange menu */
+.cv-bar .cv-plus { background: var(--text); color: var(--bg); } /* filled, so it never reads as the zoom-in "+" at the other end */
+.cv-bar .cv-plus:hover { background: color-mix(in srgb, var(--text) 86%, var(--bg)); color: var(--bg); }
+.cv-bar .cv-plus[aria-expanded="true"] { background: color-mix(in srgb, var(--text) 78%, var(--bg)); color: var(--bg); }
+.cv-bar .cv-plus svg { transition: rotate .22s var(--ease-out, cubic-bezier(.23, 1, .32, 1)); }
+.cv-bar .cv-plus[aria-expanded="true"] svg { rotate: 45deg; }
+.cv-bar [hidden] { display: none !important; }
+.cv-plusmenu, .cv-arrmenu { min-width: 230px; }
+.cv-plusmenu button { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+.cv-plusmenu button em { font-style: normal; font-size: 12px; color: var(--faint); }
+.cv-plusmenu hr, .cv-arrmenu hr { width: 100%; height: 1px; margin: 4px 0; border: 0; background: var(--line); }
+.cv-selbar #cv-sel-arr[aria-expanded="true"] { background: var(--surface-3); }
+@media (pointer: coarse) { .cv-plusmenu button, .cv-arrmenu button { padding: 12px 12px; font-size: 14.5px; } }
 /* contact sheet: a plain label, a line to search on, text tags, square pictures with no captions until you point at one */
 .lib-head { display: flex; align-items: center; gap: 10px; font: 500 13px var(--ui); color: var(--muted); }
 .lib-count { margin-left: auto; color: var(--faint); }
@@ -3223,6 +3236,8 @@ body.pj-listmode #cv-vp, body.pj-listmode .cv-bar, body.pj-listmode .cv-top, bod
     <button class="btn" id="cv-sb" type="button" aria-haspopup="menu" hidden title="Play the shots as an animatic, export a storyboard PDF or a shot list"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>Storyboard <em></em> ▾</button>
   </div>
   <div class="cv-bar" id="cv-bar" role="toolbar" aria-label="Canvas tools">
+    <button type="button" id="cv-plus" class="cv-plus" title="Add to the board" aria-label="Add to the board" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg></button>
+    <span class="sep" id="cv-plus-sep"></span>
     <button type="button" data-tool="select" title="Select and move" aria-label="Select"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 8-6 1.6L10.4 19z"/></svg></button>
     <button type="button" data-tool="hand" title="Pan" aria-label="Pan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 11V5.5a1.5 1.5 0 0 1 3 0V10h.5V3.5a1.5 1.5 0 0 1 3 0V10h.5V5a1.5 1.5 0 0 1 3 0v8.5c0 4-2.7 7.5-6.8 7.5-2.7 0-4.4-1.2-5.7-3.2L3.3 13.6a1.5 1.5 0 0 1 2.4-1.8L8 14.2z"/></svg></button>
     <button type="button" data-tool="pen" title="Marker" aria-label="Marker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.2 3.4a2 2 0 0 1 2.8 0l2.6 2.6a2 2 0 0 1 0 2.8L9.8 19.6 4 21l1.4-5.8zM14 7.4 6.9 14.5l2.6 2.6L16.6 10z"/></svg></button>
@@ -3262,6 +3277,7 @@ body.pj-listmode #cv-vp, body.pj-listmode .cv-bar, body.pj-listmode .cv-top, bod
   <div class="cv-selbar" id="cv-sel" role="toolbar" aria-label="Selected item" hidden>
     <button type="button" id="cv-sel-copy" class="plain" title="Copy the picture, to paste it anywhere" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span>Copy</span></button>
     <button type="button" id="cv-sel-dl" class="plain" title="Download the file" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg><span>Download</span></button>
+    <button type="button" id="cv-sel-arr" class="plain" title="Line the selected cards up" aria-haspopup="menu" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4v16"/><rect x="8" y="6" width="11" height="4" rx="1"/><rect x="8" y="14" width="7" height="4" rx="1"/></svg><span>Arrange</span></button>
     <button type="button" id="cv-sel-del" title="Delete (Delete key)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V8H6v11zM18 5h-2.5l-1-1h-5l-1 1H6v2h12V5z"/></svg><span>Delete</span></button>
   </div>
   <div class="fmt-fonts" id="fmt-fonts" role="menu" aria-label="Fonts" hidden></div>
@@ -3281,6 +3297,9 @@ body.pj-listmode #cv-vp, body.pj-listmode .cv-bar, body.pj-listmode .cv-top, bod
   </div>
 </section>
 <div class="menu" id="cvmenu" role="menu" hidden></div>
+<div class="menu cv-plusmenu" id="cv-plusmenu" role="menu" aria-label="Add to the board" hidden></div>
+<div class="menu cv-arrmenu" id="cv-arrmenu" role="menu" aria-label="Arrange" hidden></div>
+<input type="file" id="cv-plus-file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
 <div class="menu projmenu" id="projmenu" role="menu" hidden></div>
 <div class="menu" id="cardmenu" role="menu" hidden></div>
 <div class="menu tagmenu" id="tagmenu" role="menu" hidden></div>
@@ -10974,7 +10993,7 @@ function setTool(t) {
   vp.className = 'cv-viewport tool-' + t
   document.querySelectorAll('#cv-bar [data-tool]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.tool === t); b.hidden = !S.canWrite && b.dataset.tool !== 'hand' })
   renderPenUi()
-  ;['#cv-undo', '#cv-redo', '#cv-add'].forEach(s => $(s).hidden = !S.canWrite)
+  ;['#cv-undo', '#cv-redo', '#cv-add', '#cv-plus', '#cv-plus-sep'].forEach(s => $(s).hidden = !S.canWrite)
 }
 // the marker's colours and thickness show while drawing, or for a selected line (then they change that line).
 // Thickness is in screen pixels at the zoom you draw at, so a line looks as thick as the slider says.
@@ -15119,5 +15138,249 @@ $('#canvas-view').addEventListener('change', e => {
   updateItem(c.dataset.pjlTodo, { items: before }, { items: after })
   pjListSoon()
 })
+// ======== board tools (30 Nov): a visible "+" for everything that used to hide behind a double-click,
+// Tidy up (the whole board or the picked cards, as one undo step) and Align / Spread for several picked cards ========
+
+// ---- the "+" menu on the toolbar: things land in the middle of what you're looking at, each new one a little lower-right
+// than the last so a few quick adds don't pile up exactly on top of each other
+const PLUS = { last: null, n: 0 }
+function plusSpot() {
+  const r = vp.getBoundingClientRect(), p = toWorld(r.left + r.width / 2, r.top + r.height / 2 - 40)
+  const now = Date.now(), l = PLUS.last
+  PLUS.n = l && now - l.t < 8000 && Math.hypot(l.x - p.x, l.y - p.y) < 4 ? PLUS.n + 1 : 0
+  PLUS.last = { x: p.x, y: p.y, t: now }
+  const k = (PLUS.n % 8) * 28 / (CV.view.z || 1)
+  return { x: p.x + k, y: p.y + k }
+}
+const PLUS_ITEMS = [
+  ['text', 'Text', 'Write anywhere'],
+  ['todo', 'To-do list', 'Tick things off'],
+  ['column', 'Column', 'Stack cards in order'],
+  ['shot', 'Shot', 'A frame with notes'],
+  ['storyboard', 'Storyboard', 'Six shots, 3 × 2'],
+  ['board', 'Board inside', 'A board within this one'],
+  ['upload', 'Picture from your computer', ''],
+  ['library', 'From your library', '']
+]
+function closePlus() { $('#cv-plusmenu').hidden = true; $('#cv-plus').setAttribute('aria-expanded', 'false') }
+function closeArr() { $('#cv-arrmenu').hidden = true; $('#cv-sel-arr').setAttribute('aria-expanded', 'false') }
+function placeAbove(m, a) {
+  const z = parseFloat(getComputedStyle(m).zoom) || 1, w = m.offsetWidth * z, h = m.offsetHeight * z
+  const x = Math.max(8, Math.min(innerWidth - w - 8, a.left))
+  const y = a.top - h - 8 >= 8 ? a.top - h - 8 : Math.min(innerHeight - h - 8, a.bottom + 8)
+  placeAt(m, x, y)
+}
+$('#cv-plus').addEventListener('click', e => {
+  e.stopPropagation()
+  const m = $('#cv-plusmenu')
+  if (!m.hidden) return closePlus()
+  closeQuick(); closeArr()
+  m.innerHTML = PLUS_ITEMS.filter(([k]) => k !== 'upload' || S.assets).map(([k, t, d]) =>
+    `<button type="button" role="menuitem" data-plus="${k}"><span>${t}</span>${d ? `<em>${d}</em>` : ''}</button>`).join('') +
+    (tidyTargets(null).length > 1 ? '<hr><button type="button" role="menuitem" data-plus="tidy"><span>Tidy up the board</span><em>Line everything up neatly</em></button>' : '')
+  m.hidden = false
+  $('#cv-plus').setAttribute('aria-expanded', 'true')
+  placeAbove(m, $('#cv-plus').getBoundingClientRect())
+  m.querySelector('button')?.focus({ preventScroll: true })
+})
+$('#cv-plusmenu').addEventListener('click', e => {
+  const k = e.target.closest('[data-plus]')?.dataset.plus; if (!k) return
+  closePlus()
+  if (!S.canWrite || !CV.id) return
+  if (k === 'library') { setLib(true); if (LIB.open) $('#cv-lib-q').focus(); return }
+  if (k === 'upload') { $('#cv-plus-file').click(); return }
+  if (k === 'tidy') { tidyUp(null); return }
+  const p = plusSpot()
+  ;({ text: addText, column: addColumnAt, todo: addTodoAt, board: addBoardAt, shot: addShotAt, storyboard: addStoryboardAt })[k](p)
+})
+$('#cv-plus-file').addEventListener('change', async e => {
+  const files = [...(e.target.files || [])].filter(f => /^image\//.test(f.type)).slice(0, 12); e.target.value = ''
+  if (!files.length) return
+  const p = plusSpot(), k = CV.undo.length
+  let x = p.x
+  for (const f of files) { const w = await addImageAt(f, { x, y: p.y }); if (!w) break; x += w + 24 } // side by side, left to right
+  const merged = CV.undo.splice(k).flat(); if (merged.length) CV.undo.push(merged) // one Undo takes them all back
+})
+// the menus close on a click elsewhere, on Escape, and when the board goes away
+document.addEventListener('mousedown', e => {
+  if (!$('#cv-plusmenu').hidden && !e.target.closest('#cv-plusmenu, #cv-plus')) closePlus()
+  if (!$('#cv-arrmenu').hidden && !e.target.closest('#cv-arrmenu, #cv-sel-arr')) closeArr()
+})
+for (const id of ['#cv-plusmenu', '#cv-arrmenu']) $(id).addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.stopPropagation(); closePlus(); closeArr(); vp.focus({ preventScroll: true }) }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { // up/down between the menu's rows (menus only, not the canvas)
+    e.preventDefault()
+    const bs = [...$(id).querySelectorAll('button')], i = bs.indexOf(document.activeElement)
+    bs[(i + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length]?.focus()
+  }
+})
+
+// ---- which cards can be moved: loose cards and columns (a card in a column goes where its column goes; marker lines and arrows stay)
+function tidyTargets(ids) {
+  const out = []
+  for (const [id, it] of CV.items) {
+    if (ids && !ids.has(id)) continue
+    if (it.type === 'stroke' || it.type === 'arrow') continue
+    if (it.col && CV.items.get(it.col)) continue
+    if (!CV.els.get(id)) continue
+    out.push(id)
+  }
+  return out
+}
+// moves several cards at once, saved as one undo step, gliding there so you can see where each one went
+function moveMany(moves, label) {
+  const ops = []
+  for (const m of moves) {
+    const it = CV.items.get(m.id); if (!it) continue
+    const x = Math.round(m.x), y = Math.round(m.y)
+    if (it.x === x && it.y === y) continue
+    ops.push({ op: 'update', id: m.id, before: { x: it.x, y: it.y }, after: { x, y } })
+  }
+  if (!ops.length) { toast('Already neat'); return }
+  const from = new Map(ops.map(o => [o.id, o.before]))
+  for (const op of ops) { Object.assign(CV.items.get(op.id), op.after); itemsRef().doc(op.id).update(op.after).catch(e => toast('Couldn’t save: ' + e.message)) }
+  pushUndo(ops)
+  glide(ops, from)
+  toast(label, { label: 'Undo', run: undoThis(ops) })
+}
+const easeOutQuint = t => 1 - Math.pow(1 - t, 5)
+// while cards glide, the saved positions are already the final ones; only the drawing is in between. Anything that reads
+// positions as data (Undo, Redo, saving column layouts) first snaps the glide to its end.
+let GLIDE = null
+function finishGlide() {
+  const g = GLIDE; if (!g) return
+  GLIDE = null; cancelAnimationFrame(g.raf)
+  for (const [id, a] of g.to) { const it = CV.items.get(id); if (it && !(CV.drag && CV.drag.id === id)) Object.assign(it, a) }
+  applyGeom(); schedulePersist(); placeSel()
+}
+function glide(ops, from) {
+  finishGlide()
+  const to = new Map(ops.map(o => [o.id, o.after]))
+  GLIDE = { to, raf: 0 }
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden) return finishGlide()
+  const t0 = performance.now(), dur = 420, mine = GLIDE
+  const step = now => {
+    if (GLIDE !== mine) return
+    const t = Math.min(1, (now - t0) / dur), e = easeOutQuint(t)
+    if (t >= 1 || CV.id !== mine.cv) return finishGlide()
+    for (const [id, a] of to) {
+      const it = CV.items.get(id), b = from.get(id); if (!it) continue
+      if (CV.drag && CV.drag.id === id) continue // (someone grabbed it mid-glide: theirs now)
+      it.x = b.x + (a.x - b.x) * e; it.y = b.y + (a.y - b.y) * e
+    }
+    applyGeom()
+    mine.raf = requestAnimationFrame(step)
+  }
+  mine.cv = CV.id
+  mine.raf = requestAnimationFrame(step)
+}
+for (const [name, base] of [['undoCv', undoCv], ['redoCv', redoCv], ['persistLayout', persistLayout]]) {
+  const wrapped = function (...a) { finishGlide(); return base.apply(this, a) }
+  if (name === 'undoCv') undoCv = wrapped; else if (name === 'redoCv') redoCv = wrapped; else persistLayout = wrapped
+}
+
+// ---- Tidy up: keeps the order you read them in (rows top to bottom, left to right) and packs them into neat rows
+// with even gaps, starting where the top-left card already is. Sizes never change. Storyboard shots stay together as their
+// own block of rows of three underneath, in their shot order, so a storyboard never gets mixed in with the references.
+function tidyUp(ids) {
+  if (!S.canWrite) return
+  const list = tidyTargets(ids)
+  if (list.length < 2) { toast('Nothing to tidy yet'); return }
+  const G = geomAll(), all = list.map(id => ({ id, it: CV.items.get(id), ...G.get(id) })).filter(c => c.w)
+  const cards = all.filter(c => c.it.type !== 'shot'), inSet = new Set(all.filter(c => c.it.type === 'shot').map(c => c.id))
+  const shots = shotOrder(G).filter(s => inSet.has(s.id)).map(s => ({ id: s.id, ...s.g }))
+  const gap = 32, x0 = Math.min(...all.map(c => c.x)), y0 = Math.min(...all.map(c => c.y))
+  const moves = []
+  let y = y0
+  if (cards.length) {
+    // reading order: a card joins a row when its middle sits within that row's height
+    cards.sort((a, b) => (a.y + a.h / 2) - (b.y + b.h / 2))
+    const rows = []
+    for (const c of cards) {
+      const mid = c.y + c.h / 2, row = rows.find(r => mid >= r.top && mid <= r.bottom)
+      if (row) { row.cards.push(c); row.top = Math.min(row.top, c.y); row.bottom = Math.max(row.bottom, c.y + c.h) }
+      else rows.push({ top: c.y, bottom: c.y + c.h, cards: [c] })
+    }
+    const order = rows.sort((a, b) => a.top - b.top).flatMap(r => r.cards.sort((a, b) => a.x - b.x))
+    const area = order.reduce((n, c) => n + (c.w + gap) * (c.h + gap), 0)
+    const maxW = Math.max(Math.max(...order.map(c => c.w)), Math.sqrt(area) * 1.6)
+    let x = x0, rowH = 0
+    for (const c of order) {
+      if (x > x0 && x + c.w > x0 + maxW) { x = x0; y += rowH + gap; rowH = 0 }
+      moves.push({ id: c.id, x, y })
+      x += c.w + gap; rowH = Math.max(rowH, c.h)
+    }
+    y += rowH + gap * 2
+  }
+  for (let i = 0; i < shots.length; i += 3) { // the same spacing a new storyboard gets
+    const row = shots.slice(i, i + 3)
+    let x = x0
+    for (const s of row) { moves.push({ id: s.id, x, y }); x += s.w + 28 }
+    y += Math.max(...row.map(s => s.h)) + 40
+  }
+  moveMany(moves, ids ? 'Tidied' : 'Board tidied')
+}
+
+// ---- Align and Spread, for several picked cards
+function alignSel(how) {
+  if (!S.canWrite) return
+  const G = geomAll(), cards = tidyTargets(CV.msel).map(id => ({ id, ...G.get(id) })).filter(c => c.w)
+  if (cards.length < 2) return
+  const L = Math.min(...cards.map(c => c.x)), R = Math.max(...cards.map(c => c.x + c.w))
+  const T = Math.min(...cards.map(c => c.y)), B = Math.max(...cards.map(c => c.y + c.h))
+  let moves
+  if (how === 'left') moves = cards.map(c => ({ id: c.id, x: L, y: c.y }))
+  if (how === 'center') moves = cards.map(c => ({ id: c.id, x: (L + R) / 2 - c.w / 2, y: c.y }))
+  if (how === 'right') moves = cards.map(c => ({ id: c.id, x: R - c.w, y: c.y }))
+  if (how === 'top') moves = cards.map(c => ({ id: c.id, x: c.x, y: T }))
+  if (how === 'middle') moves = cards.map(c => ({ id: c.id, x: c.x, y: (T + B) / 2 - c.h / 2 }))
+  if (how === 'bottom') moves = cards.map(c => ({ id: c.id, x: c.x, y: B - c.h }))
+  if (how === 'across' || how === 'down') { // even gaps between them, in the order they already sit; cards that overlap are spread apart
+    const h = how === 'across', s = [...cards].sort((a, b) => h ? a.x - b.x : a.y - b.y)
+    const total = s.reduce((n, c) => n + (h ? c.w : c.h), 0), span = h ? R - L : B - T
+    const g = Math.max(24, (span - total) / (s.length - 1))
+    let at = h ? L : T
+    moves = s.map(c => { const m = h ? { id: c.id, x: at, y: c.y } : { id: c.id, x: c.x, y: at }; at += (h ? c.w : c.h) + g; return m })
+  }
+  if (moves) moveMany(moves, how === 'across' || how === 'down' ? 'Spread out' : 'Lined up')
+}
+const ARR_ITEMS = [
+  ['tidy', 'Tidy up'], null,
+  ['left', 'Align left'], ['center', 'Align centres'], ['right', 'Align right'], null,
+  ['top', 'Align tops'], ['middle', 'Align middles'], ['bottom', 'Align bottoms'], null,
+  ['across', 'Spread across'], ['down', 'Spread down']
+]
+$('#cv-sel-arr').addEventListener('click', e => {
+  e.stopPropagation()
+  const m = $('#cv-arrmenu')
+  if (!m.hidden) return closeArr()
+  closePlus()
+  const n = tidyTargets(CV.msel).length
+  m.innerHTML = ARR_ITEMS.filter(x => !x || !['across', 'down'].includes(x[0]) || n > 2)
+    .map(x => x ? `<button type="button" role="menuitem" data-arr="${x[0]}">${x[1]}</button>` : '<hr>').join('')
+  m.hidden = false
+  $('#cv-sel-arr').setAttribute('aria-expanded', 'true')
+  placeAbove(m, $('#cv-sel-arr').getBoundingClientRect())
+  m.querySelector('button')?.focus({ preventScroll: true })
+})
+$('#cv-arrmenu').addEventListener('click', e => {
+  const k = e.target.closest('[data-arr]')?.dataset.arr; if (!k) return
+  closeArr()
+  if (k === 'tidy') tidyUp(new Set(CV.msel)); else alignSel(k)
+})
+// Arrange shows on the group bar only, when two or more movable cards are picked
+const placeSelBase = placeSel
+placeSel = function () {
+  const show = CV.msel.size > 1 && S.canWrite && canvasOn() && tidyTargets(CV.msel).length > 1
+  $('#cv-sel-arr').hidden = !show // (set before the bar measures itself, so it centres with the button in it)
+  if (!show) closeArr()
+  placeSelBase()
+}
+
+// a press on the board (to drag one card or a group) always starts from where cards really are, never from mid-glide
+vp.addEventListener('pointerdown', finishGlide, true)
+// changing page closes these menus too, like every other floating menu
+const closeTransientBase = closeTransient
+closeTransient = function (...a) { closePlus(); closeArr(); finishGlide(); return closeTransientBase.apply(this, a) }
 </script>
 </body></html>
