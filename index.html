@@ -1402,6 +1402,16 @@ body.projects-mode .top { border-bottom-color: var(--line-2); }
 .dproj .pchip button:hover { color: var(--text); }
 .dproj .pchip .pgo { color: var(--text); padding: 0; }
 .dproj .padd { border: 0; background: none; color: var(--accent); font: 500 13px var(--ui); cursor: pointer; padding: 4px 2px; }
+/* Delete, right beside the star where Archive used to be (30 Nov); in Removed the put-back button takes the star's place */
+.sc-del { position: absolute; top: 10px; right: 82px; z-index: 2; width: 38px; height: 38px; border-radius: 999px; border: 0; background: none; color: var(--faint); display: grid; place-items: center; cursor: pointer; transition: color .15s, background-color .15s, transform .15s; }
+.sc-del svg { width: 20px; height: 20px; fill: none; }
+.sc-del:hover { color: var(--danger, #ff5a4e); background: color-mix(in srgb, var(--danger, #ff5a4e) 12%, transparent); }
+.sc-del:active { transform: scale(.85); }
+.st-wrap.list .sc-del { top: 50%; translate: 0 -50%; color: var(--on-backdrop-faint, var(--faint)); }
+.st-wrap.list .sc-del:hover { color: var(--danger, #ff5a4e); }
+@media (max-width: 760px) { .st-wrap.list .sc-del, .st-wrap.list .sc-arch { top: calc(var(--sc-pad, 12px) + 4px); translate: none; } }
+@media (min-width: 761px) { .st-wrap.list .site.sc { padding-right: 124px; } } /* room for ⋯, star and trash beside the description (a phone row stacks instead) */
+@media (max-width: 760px) { .sc-del { top: 9px; right: 78px; } }
 /* confetti */
 .confetti { position: fixed; inset: 0; z-index: 200; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .card.enter { animation: none; } }
@@ -7031,7 +7041,7 @@ function openMenu(id, anchor, at = null) {
     <button type="button" role="menuitem" data-act="project">Add to project…</button>
     ${isSite(r) ? '<button type="button" role="menuitem" data-act="sitemove">Move to category…</button><button type="button" role="menuitem" data-act="sitecats">Categories and price…</button>' : ''}` : ''}
     ${isSite(r) ? '<button type="button" role="menuitem" data-act="details">Details and notes</button>' : ''}
-    ${isSite(r) && S.canWrite ? `<button type="button" role="menuitem" data-act="sitearch">${isArch(r) ? 'Unarchive' : 'Archive'}</button>` : ''}
+    ${isSite(r) && S.canWrite && isArch(r) ? '<button type="button" role="menuitem" data-act="sitearch">Put back</button>' : ''}
     <button type="button" role="menuitem" data-act="similar">Find similar</button>
     ${cstHere() ? '<button type="button" role="menuitem" data-act="web">See connections</button>' : ''}
     ${r.url ? `<a role="menuitem" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" data-act="open">Open on ${esc(info(r.source).label === 'Web' ? r.domain || 'the web' : info(r.source).label)} ↗</a>
@@ -7162,7 +7172,7 @@ $('#cardmenu').addEventListener('click', async e => {
     const url = menuFor.slice(4), act = item.dataset.act, e2 = SITE_LIB.find(x => x[1] === url)
     if (act === 'lib-move' && e2) { e.stopPropagation(); siteMoveMenu(e2[0], e2[2].split(' ')); return }
     closeMenu()
-    if (act === 'lib-arch' && e2) archiveSite(url, e2[0], !archivedSet().has(libKey(url)))
+    if (act === 'lib-arch' && e2) { if (archivedSet().has(libKey(url))) archiveSite(url, e2[0], false); else hideSite(url) } // (Delete joins the trash buttons' shared Undo)
     return
   }
   if (menuFor.startsWith('board:')) {
@@ -7197,7 +7207,7 @@ $('#cardmenu').addEventListener('click', async e => {
   if (act === 'sitemove') { e.stopPropagation(); siteMoveMenu(r.domain || siteHost(r) || 'this site', siteCatsOf(r)); return }
   if (act === 'sitecats') { e.stopPropagation(); siteCatsMenu(r); return }
   if (act === 'details') { closeMenu(); openDetail(r.id); return }
-  if (act === 'sitearch') { closeMenu(); archiveSite(r.url, nameOf(r), !isArch(r)); return }
+  if (act === 'sitearch') { closeMenu(); if (isArch(r)) archiveSite(r.url, nameOf(r), false); else hideSite(r.url); return } // (Remove joins the shared Undo)
   if (act === 'project') { const a = (document.querySelector('.more[aria-expanded="true"]') || item).getBoundingClientRect(); closeMenu(); openProjMenu([r.id], a); return }
   if (act === 'copy') {
     closeMenu()
@@ -7208,7 +7218,7 @@ $('#cardmenu').addEventListener('click', async e => {
   if (act === 'download') { closeMenu(); downloadMedia(refMedia(r)); return }
   if (act === 'delete') {
     closeMenu()
-    if (await askConfirm({ title: 'Delete this reference?', body: `“${shortTitle(r)}” will be removed from your library. You can undo it right after.` })) deleteRef(r)
+    if (await askConfirm({ title: 'Delete this reference?', body: `“${shortTitle(r)}” will be removed from your library. You can undo it right after.` })) { if (isSite(r)) deleteSite(r); else deleteRef(r) } // (a site: the same way as its trash button)
   }
 })
 document.addEventListener('mousedown', e => { if (menuFor && !e.target.closest('#cardmenu, .more')) closeMenu() })
@@ -7296,16 +7306,19 @@ function setSetting(fields) {
   return p
 }
 // Deleting keeps the record for a few seconds so Undo can put it back; the picture goes after that.
-function deleteRef(r) {
+function deleteRef(r, { onUndo, onFail, batch } = {}) { // (onUndo: anything else to put back on Undo; onFail: tidy up if the delete fails; batch(restore, inProj, purge): one shared Undo for several deletes, which then also decides when the files go)
   if (!r) return
   const { id, ...data } = r
   S.db.collection('refs').doc(id).delete().then(() => {
     S.handled && S.handled.delete(id)
     rememberRemoved([r])
     const inProj = (typeof PJ !== 'undefined' ? PJ.list : []).filter(p => (p.refs || []).includes(id)).length // (its card in a project would turn into "deleted")
-    const purge = setTimeout(() => { if (S.assets) for (const a of [data.image, data.thumb, data.video, data.gif, data.scrub && data.scrub.id, ...(Array.isArray(data.more) ? data.more.map(m => m && m.id) : [])]) if (a && !/^(https?:|data:)/.test(a)) S.assets.delete(a).catch(() => {}) }, inProj ? 12000 : 7000) // (every file it had: picture, video, GIF, frames, carousel slides)
-    toast(inProj ? `Deleted. It was in ${inProj === 1 ? 'a project' : inProj + ' projects'}, where its card is now empty.` : 'Deleted', { label: 'Undo', ms: inProj ? 11000 : undefined, run: () => { clearTimeout(purge); rememberRemoved([r], false); (S.restored ||= new Set()).add(id); S.db.collection('refs').doc(id).set(data).then(() => toast('Restored')).catch(e => toast('Couldn’t restore: ' + e.message)) } })
-  }).catch(e => toast('Couldn’t delete: ' + e.message))
+    const purgeNow = () => { if (S.assets) for (const a of [data.image, data.thumb, data.video, data.gif, data.scrub && data.scrub.id, ...(Array.isArray(data.more) ? data.more.map(m => m && m.id) : [])]) if (a && !/^(https?:|data:)/.test(a)) S.assets.delete(a).catch(() => {}) } // (every file it had: picture, video, GIF, frames, carousel slides)
+    const purge = batch ? 0 : setTimeout(purgeNow, inProj ? 12000 : 7000) // (in a batch: only once its Undo has gone)
+    const restore = () => { clearTimeout(purge); onUndo && onUndo(); rememberRemoved([r], false); (S.restored ||= new Set()).add(id); S.db.collection('refs').doc(id).set(data).then(() => toast('Restored')).catch(e => toast('Couldn’t restore: ' + e.message)) }
+    if (batch) batch(restore, inProj, purgeNow)
+    else toast(inProj ? `Deleted. It was in ${inProj === 1 ? 'a project' : inProj + ' projects'}, where its card is now empty.` : 'Deleted', { label: 'Undo', ms: inProj ? 11000 : undefined, run: restore })
+  }).catch(e => { toast('Couldn’t delete: ' + e.message); onFail && onFail() })
 }
 
 let renaming = null
@@ -7603,7 +7616,7 @@ $('#d-delete').onclick = async () => {
   if (!r) return
   if (!(await askConfirm({ title: 'Delete this reference?', body: `“${shortTitle(r)}” will be removed from your library. You can undo it right after.` }))) return
   closeTop()
-  deleteRef(r)
+  if (isSite(r)) deleteSite(r); else deleteRef(r) // (a website: the same way as its trash button)
 }
 // On the website, references that are still waiting for a picture get their title and picture from the server function, a
 // few at a time, in the background: every link without the extension (saved from a phone, say), and plain websites with it
@@ -10363,7 +10376,7 @@ function renderSites() {
   const hay = r => [r.title, r.caption, r.note, r.domain, r.author, (r.tags || []).join(' ')].join(' ').toLowerCase()
   // one list: the websites you saved (newest first), then the ready-made library (A to Z) minus the ones you already have.
   // A star keeps a site in Favourites; the ones you saved yourself start starred (Rohit, 26 Oct: favourites as a filter, no separate Discover)
-  const saved = S.refs.filter(isSite).sort((x, y) => String(y.savedAt || '').localeCompare(String(x.savedAt || '')))
+  const saved = S.refs.filter(r => isSite(r) && !DELETING.has(r.id)).sort((x, y) => String(y.savedAt || '').localeCompare(String(x.savedAt || '')))
   const have = new Set(saved.map(r => libKey(r.url || '')))
   const base = [...saved, ...libRefs().filter(r => !have.has(libKey(r.url))).sort((x, y) => x.title.localeCompare(y.title))]
   const archOn = !!S.siteArch, archCount = base.filter(isArch).length
@@ -10392,19 +10405,25 @@ function renderSites() {
   wrap.classList.toggle('list', S.siteLayout === 'list')
   applySiteSize()
   const first = wrap.dataset.shown !== '1'; wrap.dataset.shown = '1'
-  const head = `<div class="st-head"><b>Websites</b><span>${list.length}${favOnly ? ' favourites' : ' sites'}</span>
+  const head = `<div class="st-head"><b>Websites</b><span>${list.length}${archOn ? ' removed' : favOnly ? (list.length === 1 ? ' favourite' : ' favourites') : (list.length === 1 ? ' site' : ' sites')}</span>
     <div class="st-filt"><div class="st-view" role="group" aria-label="Layout"><button type="button" data-sitelayout="grid" aria-pressed="${S.siteLayout !== 'list'}" aria-label="Grid" data-tip="Grid">${GRID_IC}</button><button type="button" data-sitelayout="list" aria-pressed="${S.siteLayout === 'list'}" aria-label="List" data-tip="List">${LIST_IC}</button></div>
     <label class="gb-size st-size" title="${S.siteLayout === 'list' ? 'Row size' : 'Card size'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h4v4H4zM10 4h4v4h-4zM16 4h4v4h-4zM4 10h4v4H4zM10 10h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 16h4v4h-4zM16 16h4v4h-4z"/></svg><input type="range" id="st-size" min="0" max="100" step="2" value="${siteSize()}" aria-label="${S.siteLayout === 'list' ? 'Row size' : 'Card size'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z"/></svg></label>
     <div class="st-price" role="group" aria-label="Price">${[['', 'Any price'], ['free', 'Free'], ['paid', 'Paid']].map(([k, l]) => `<button type="button" data-siteprice="${k}" aria-pressed="${(price || '') === k}">${l}</button>`).join('')}</div></div>
     ${S.canWrite && pick && pick.startsWith('c-') ? '<button class="linkbtn" type="button" data-sitecat-del>Remove this category</button>' : ''}</div>`
-  const chips = `<nav class="st-cats" aria-label="Website categories"><button class="tab" type="button" data-sitecat="" data-siteall aria-pressed="${!pick && !favOnly && !S.siteArch}">All <span class="n">${favOnly || S.siteArch ? base.filter(r => !isArch(r) && priced(r) && terms.every(t => hay(r).includes(t))).length : all.length}</span></button><button class="tab st-fav" type="button" data-sitefav aria-pressed="${favOnly}">${STAR_IC}Favourites <span class="n">${favCount}</span></button>${shownCats.map(([k, l]) => `<button class="tab${favOnly && !counts[k] ? ' dim' : ''}" type="button" data-sitecat="${esc(k)}" aria-pressed="${pick === k}">${esc(l)} <span class="n">${counts[k] || 0}</span></button>`).join('')}${archCount ? `<button class="tab st-arch" type="button" data-sitearch aria-pressed="${!!S.siteArch}">${ARCHIVE_IC}Archived <span class="n">${archCount}</span></button>` : ''}${S.canWrite ? '<button class="tab st-add" type="button" data-sitecat-add>+ Add</button>' : ''}</nav>`
+  const chips = `<nav class="st-cats" aria-label="Website categories"><button class="tab" type="button" data-sitecat="" data-siteall aria-pressed="${!pick && !favOnly && !S.siteArch}">All <span class="n">${favOnly || S.siteArch ? base.filter(r => !isArch(r) && priced(r) && terms.every(t => hay(r).includes(t))).length : all.length}</span></button><button class="tab st-fav" type="button" data-sitefav aria-pressed="${favOnly}">${STAR_IC}Favourites <span class="n">${favCount}</span></button>${shownCats.map(([k, l]) => `<button class="tab${favOnly && !counts[k] ? ' dim' : ''}" type="button" data-sitecat="${esc(k)}" aria-pressed="${pick === k}">${esc(l)} <span class="n">${counts[k] || 0}</span></button>`).join('')}${archCount ? `<button class="tab st-arch" type="button" data-sitearch aria-pressed="${!!S.siteArch}">${ARCHIVE_IC}Removed <span class="n">${archCount}</span></button>` : ''}${S.canWrite ? '<button class="tab st-add" type="button" data-sitecat-add>+ Add</button>' : ''}</nav>`
   const card = (r, i) => {
     const name = nameOf(r), about = siteAbout(r), pr = priceOf(r), fav = isFav(r)
     const star = S.canWrite ? `<button class="sc-star${fav ? ' on' : ''}" type="button" data-sitestar="${esc(r.id)}" aria-pressed="${fav}" aria-label="${fav ? 'Remove from favourites' : 'Add to favourites'}" title="${fav ? 'Remove from favourites' : 'Add to favourites'}">${STAR_IC}</button>` : ''
-    const arch = isArch(r), archBtn = S.canWrite ? `<button class="sc-arch${arch ? ' solo' : ''}" type="button" data-site-archive="${esc(r.url || '')}" data-name="${esc(name)}" aria-label="${arch ? 'Unarchive' : 'Archive'}" title="${arch ? 'Unarchive' : 'Archive'}">${arch ? UNARCH_IC : ARCH_IC}</button>` : ''
-    return `<article class="site sc${first ? ' enter' : ''}${r.lib ? ' lib' : ''}" data-id="${esc(r.id)}" data-url="${esc(r.url || '')}" style="--d:${Math.min(i, 20) * 30}ms">${arch ? '' : star}${archBtn}${S.canWrite ? MORE : ''}<div class="sc-top"><span class="sc-logo"><b class="sc-l">${esc((name[0] || '?').toUpperCase())}</b><img alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${esc(siteLogo(r))}" onload="if(this.naturalWidth<32)this.remove()" onerror="this.remove()"></span><div class="sc-n"><b>${esc(name)}</b><span class="sc-sub"><i class="sc-dm">${esc(r.domain || siteHost(r))}</i>${pr ? `<em class="sc-pr ${pr}">${PRICE_LABEL[pr]}</em>` : ''}</span></div></div><p class="sc-d${about ? '' : ' none'}">${esc(about || 'This site doesn’t describe itself.')}</p></article>`
+    // one trash button where Archive used to be (Rohit, 30 Nov: "instead of the archive button, make it a delete option…
+    // no confirmation, no nothing"). A site you saved is deleted; a ready-made one is removed from your list and waits under
+    // Removed, where the same spot puts it back. Either way the toast can undo it.
+    const arch = isArch(r)
+    const delBtn = !S.canWrite ? '' : arch ? `<button class="sc-arch solo" type="button" data-site-archive="${esc(r.url || '')}" data-name="${esc(name)}" aria-label="Put back" title="Put back">${UNARCH_IC}</button>`
+      : r.lib ? `<button class="sc-del" type="button" data-site-hide="${esc(r.url || '')}" data-name="${esc(name)}" aria-label="Delete ${esc(name)}" title="Delete">${DEL_IC}</button>`
+      : `<button class="sc-del" type="button" data-site-del="${esc(r.id)}" aria-label="Delete ${esc(name)}" title="Delete">${DEL_IC}</button>`
+    return `<article class="site sc${first ? ' enter' : ''}${r.lib ? ' lib' : ''}" data-id="${esc(r.id)}" data-url="${esc(r.url || '')}" style="--d:${Math.min(i, 20) * 30}ms">${arch ? '' : star}${delBtn}${S.canWrite ? MORE : ''}<div class="sc-top"><span class="sc-logo"><b class="sc-l">${esc((name[0] || '?').toUpperCase())}</b><img alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" src="${esc(siteLogo(r))}" onload="if(this.naturalWidth<32)this.remove()" onerror="this.remove()"></span><div class="sc-n"><b>${esc(name)}</b><span class="sc-sub"><i class="sc-dm">${esc(r.domain || siteHost(r))}</i>${pr ? `<em class="sc-pr ${pr}">${PRICE_LABEL[pr]}</em>` : ''}</span></div></div><p class="sc-d${about ? '' : ' none'}">${esc(about || 'This site doesn’t describe itself.')}</p></article>`
   }
-  const empty = S.siteArch ? '<div class="st-empty"><b>Nothing archived</b></div>' : favOnly && !favCount ? '<div class="st-empty"><b>No favourites yet</b>Tap the star on any website to keep it here.</div>'
+  const empty = S.siteArch ? '<div class="st-empty"><b>Nothing removed</b></div>' : favOnly && !favCount ? '<div class="st-empty"><b>No favourites yet</b>Tap the star on any website to keep it here.</div>'
     : favOnly && pick ? `<div class="st-empty"><b>No favourites in ${esc(siteCatLabel(pick))} yet</b>Star a website in this category to keep it here, or tap All to see everything.</div>`
     : `<div class="st-empty"><b>Nothing here${price ? ' at that price' : ''}</b>${pick && pick.startsWith('c-') ? 'Open a website’s ⋯ menu and choose Categories to put it here.' : 'Try other words, another category or another price.'}</div>`
   wrap.innerHTML = head + chips + (list.length ? list.map(card).join('') : empty)
@@ -10424,17 +10443,60 @@ function applySiteSize() {
   w.style.setProperty('--sc-lines', t > .55 ? 2 : 1)
   const inp = $('#st-size'); if (inp) inp.style.setProperty('--fill', siteSize() + '%') // the white part of the track follows the handle
 }
+// deleting from the Websites page: one click, gone at once (the card leaves straight away, so a quick second click lands on
+// the next card, never twice on the same one). Several deletes in a row share one toast, "Deleted 3 sites · Undo", whose
+// Undo brings all of them back (Tester, 30 Nov: with single toasts only the last of a run could be undone).
+const SITE_UNDO = { fns: [], purges: [], notes: 0, t: 0 }
+function siteBatch(fn, note = 0, purge = null) {
+  clearTimeout(SITE_UNDO.t)
+  SITE_UNDO.fns.push(fn); if (purge) SITE_UNDO.purges.push(purge); SITE_UNDO.notes += note ? 1 : 0
+  const n = SITE_UNDO.fns.length
+  const msg = n === 1 ? (SITE_UNDO.notes ? 'Deleted. It was in a project, where its card is now empty.' : 'Deleted')
+    : `Deleted ${n} sites` + (SITE_UNDO.notes ? `. ${SITE_UNDO.notes === 1 ? 'One was' : SITE_UNDO.notes + ' were'} in a project.` : '')
+  const reset = () => { SITE_UNDO.fns = []; SITE_UNDO.purges = []; SITE_UNDO.notes = 0; clearTimeout(SITE_UNDO.t) }
+  const ms = n >= 5 ? 12000 : 9000 // (a longer run gets longer to change your mind)
+  toast(msg, { label: 'Undo', ms, run: () => { const fns = SITE_UNDO.fns; reset(); fns.forEach(f => f()); redrawSites() } })
+  // once the Undo has gone, the deleted sites' stored files (pictures, thumbnails) are cleaned up, never before
+  SITE_UNDO.t = setTimeout(() => { const ps = SITE_UNDO.purges; reset(); ps.forEach(p => p()) }, ms + 500)
+}
+const quietly = p => p && p.catch && p.catch(() => {})
+const DELETING = new Set()
+const dropCard = sel => { const el = document.querySelector(sel); if (el) el.remove() }
+// a site you saved: deleted; one that's also on the ready-made list is taken off that list too, or it would pop straight back
+function deleteSite(r) {
+  if (!r || !S.canWrite || DELETING.has(r.id)) return
+  DELETING.add(r.id) // (until the delete has finished, however long that takes)
+  dropCard(`.site.sc[data-id="${CSS.escape(r.id)}"]`)
+  const k = libKey(r.url || ''), lib = !!k && LIB_BY.has(k) && !archivedSet().has(k)
+  if (lib) { sitePending(k, 'hide'); quietly(setSetting({ siteArchived: [...new Set([...((S.settings && S.settings.siteArchived) || []), k])] })) } // (seen at once; saved in the background)
+  const unRemove = () => { if (lib) sitePending(k, 'show'); if (lib) quietly(setSetting({ siteArchived: ((S.settings && S.settings.siteArchived) || []).filter(x => x !== k) })) }
+  deleteRef(r, { onUndo: () => { DELETING.delete(r.id); unRemove() }, onFail: () => { DELETING.delete(r.id); unRemove(); redrawSites() }, batch: (restore, inProj, purge) => { setTimeout(() => DELETING.delete(r.id), 1500); siteBatch(restore, inProj, purge) } })
+}
+// a ready-made site: off your list at once; it waits under Removed, where Put back returns it
+function hideSite(url) {
+  const k = libKey(url); if (!k || !S.canWrite || archivedSet().has(k)) return // (already going: a second click counts once)
+  sitePending(k, 'hide')
+  quietly(setSetting({ siteArchived: [...new Set([...((S.settings && S.settings.siteArchived) || []), k])] }))
+  redrawSites()
+  siteBatch(() => { sitePending(k, 'show'); quietly(setSetting({ siteArchived: ((S.settings && S.settings.siteArchived) || []).filter(x => x !== k) })) })
+}
 // archived websites (any site: yours or from the ready-made list), by address; they stay out of All, Favourites and the categories
-const ARCHIVE_IC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 5h17v4h-17zM5 9v10h14V9M10 13h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>'
-const archivedSet = () => new Set((S.settings && S.settings.siteArchived) || [])
+const ARCHIVE_IC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5.5 7l1 12a2 2 0 0 0 2 1.8h7a2 2 0 0 0 2-1.8l1-12M9 7V4.8a.8.8 0 0 1 .8-.8h4.4a.8.8 0 0 1 .8.8V7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+// what's on its way counts at once: a removal or put-back clicked a moment ago wins over an older copy of the settings that
+// arrives before the save has landed (Tester, 30 Nov: otherwise a card could flash back and be deleted twice)
+const SITE_PENDING = { hide: new Set(), show: new Set() }
+const PENDING_T = new Map() // (one timer per address: a newer click restarts it)
+const sitePending = (k, which) => { const a = SITE_PENDING[which], b = SITE_PENDING[which === 'hide' ? 'show' : 'hide']; b.delete(k); a.add(k); clearTimeout(PENDING_T.get(k)); PENDING_T.set(k, setTimeout(() => { a.delete(k); PENDING_T.delete(k) }, 8000)) }
+const archivedSet = () => { const s = new Set((S.settings && S.settings.siteArchived) || []); for (const k of SITE_PENDING.hide) s.add(k); for (const k of SITE_PENDING.show) s.delete(k); return s }
 const isArch = r => archivedSet().has(libKey(r.url || ''))
 async function archiveSite(url, name, on = true) {
   const k = libKey(url); if (!k) return
+  sitePending(k, on ? 'hide' : 'show')
   const cur = (S.settings && S.settings.siteArchived) || []
   const next = on ? [...new Set([...cur, k])] : cur.filter(x => x !== k)
   await setSetting({ siteArchived: next })
   redrawSites()
-  toast(on ? `Archived ${name}` : `${name} is back`, on ? { label: 'Undo', run: () => archiveSite(url, name, false) } : undefined)
+  toast(on ? `Deleted ${name}` : `${name} is back`, on ? { label: 'Undo', run: () => archiveSite(url, name, false) } : undefined)
 }
 // the ⋯ menu of a site from the ready-made list (not saved): open it, or archive it
 function openLibMenu(url, anchor) {
@@ -10445,14 +10507,15 @@ function openLibMenu(url, anchor) {
   menuFor = 'lib:' + url
   anchor.setAttribute('aria-expanded', 'true')
   const arch = archivedSet().has(libKey(url))
-  menu.innerHTML = `<a role="menuitem" href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-act="open">Open ${esc(e[0])} ↗</a>${S.canWrite ? `<button type="button" role="menuitem" data-act="lib-move">Move to category…</button><button type="button" role="menuitem" data-act="lib-arch">${arch ? 'Unarchive' : 'Archive'}</button>` : ''}`
+  menu.innerHTML = `<a role="menuitem" href="${esc(url)}" target="_blank" rel="noopener noreferrer" data-act="open">Open ${esc(e[0])} ↗</a>${S.canWrite ? `<button type="button" role="menuitem" data-act="lib-move">Move to category…</button><button type="button" role="menuitem" data-act="lib-arch">${arch ? 'Put back' : 'Delete'}</button>` : ''}`
   menu.hidden = false
   menuInView()
 }
 // archive, right on the card beside the star and ⋯ (Rohit, 27 Oct: most people want only a few resources, so decluttering is
 // one click; an archived site waits under Archived, and the toast can undo it)
+const DEL_IC = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M5.5 7l1 12a2 2 0 0 0 2 1.8h7a2 2 0 0 0 2-1.8l1-12M9 7V4.8a.8.8 0 0 1 .8-.8h4.4a.8.8 0 0 1 .8.8V7"/></svg>'
 const ARCH_IC = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="4.5" rx="1.2" stroke="currentColor" stroke-width="1.7"/><path d="M5.5 9v8.5a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V9M10 13h4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>'
-const UNARCH_IC = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="4.5" rx="1.2" stroke="currentColor" stroke-width="1.7"/><path d="M5.5 9v8.5a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V9M12 17v-5.5M9.6 13.8 12 11.4l2.4 2.4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+const UNARCH_IC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.5 3.5v5h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 // favourites are a star (Rohit, 27 Oct: a star, and bigger, instead of the heart)
 const STAR_IC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17.2l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>'
 // a site you saved is a favourite unless you unstarred it; a library site is a favourite once starred (starring saves it)
@@ -10628,6 +10691,10 @@ $('#st-wrap').addEventListener('input', e => {
 $('#st-wrap').addEventListener('click', async e => {
   const lay = e.target.closest('[data-sitelayout]')
   if (lay) { S.siteLayout = lay.dataset.sitelayout; lsSet('dailies.sitelayout', S.siteLayout); redrawSites(); return }
+  const del = e.target.closest('[data-site-del]') // a saved site's Delete beside its star: gone at once, the toast can undo it
+  if (del) { e.stopPropagation(); if (S.canWrite) deleteSite(byId(del.dataset.siteDel)); return }
+  const hide = e.target.closest('[data-site-hide]') // a ready-made site's Delete: off your list at once (it waits under Removed)
+  if (hide) { e.stopPropagation(); if (S.canWrite) hideSite(hide.dataset.siteHide); return }
   const ab = e.target.closest('[data-site-archive]') // a card's archive button ([data-sitearch] is the Archived chip)
   if (ab) { e.stopPropagation(); if (S.canWrite) archiveSite(ab.dataset.siteArchive, ab.dataset.name || 'it', !archivedSet().has(libKey(ab.dataset.siteArchive))); return }
   if (e.target.closest('[data-sitearch]')) { S.siteArch = !S.siteArch; if (S.siteArch) { S.siteFav = false; lsSet('dailies.sitefav', false) } S.siteCat = null; redrawSites(); return }
@@ -13137,8 +13204,11 @@ function cstDraw() {
     if (tex) g.drawImage(tex, n.px - w / 2, n.py - h / 2, w, h)
     else { g.fillStyle = cstDot(n); g.fillRect(n.px - w / 2, n.py - h / 2, w, h) }
     if ((M && M.has(n.id)) || n === CST.hover || n === CST.focus) {
-      g.globalAlpha = n === CST.focus || n === CST.hover ? 1 : .8 * a; g.strokeStyle = C.accent; g.lineWidth = n === CST.focus ? 2.2 : n === CST.hover ? 2 : 1.5
-      g.beginPath(); g.roundRect(n.px - w / 2 - 3, n.py - h / 2 - 3, w + 6, h + 6, Math.max(3, w * .09)); g.stroke()
+      // a Figma-style edge (Rohit, 30 Nov: "thick and not Figma like"): a thin blue line right on the picture's edge,
+      // 1.5 px for the open one, 1 px for hover and matches
+      const lw = n === CST.focus ? 1.5 : 1
+      g.globalAlpha = n === CST.focus || n === CST.hover ? 1 : .75 * a; g.strokeStyle = '#0d99ff'; g.lineWidth = lw
+      g.beginPath(); g.roundRect(n.px - w / 2 - lw / 2, n.py - h / 2 - lw / 2, w + lw, h + lw, w * .06 + lw / 2); g.stroke() // (the pictures' own 6% corners)
     }
   }
   // cluster names
