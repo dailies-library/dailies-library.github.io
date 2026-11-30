@@ -2861,6 +2861,61 @@ body { letter-spacing: -.005em; }
 .wl-kick { display: inline-flex; align-items: center; padding: 3px 11px 4px; border-radius: 7px; background: var(--sticker-orange); color: var(--sticker-ink) !important; rotate: -3deg; box-shadow: var(--sticker-shadow); animation: sticker .55s .12s var(--ease-out, cubic-bezier(.23, 1, .32, 1)) backwards; }
 @keyframes sticker { from { opacity: 0; scale: .7; rotate: -12deg; } }
 @media (prefers-reduced-motion: reduce) { #empty.fresh h2.pop, .wl-kick { animation: none; } }
+/* ======== a project on a phone: a readable list, with the board one tap away (30 Nov) ======== */
+.pj-viewseg { display: none; }
+@media (max-width: 760px) {
+  .pj-viewseg { display: flex; gap: 4px; margin-top: 10px; padding: 3px; width: max-content; border-radius: 999px; background: var(--surface-2); }
+  .pj-viewseg button { height: 32px; padding: 0 16px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: 500 13.5px var(--ui); cursor: pointer; transition: background-color .2s ease, color .2s ease; }
+  .pj-viewseg button[aria-selected="true"] { background: var(--text); color: var(--bg); }
+}
+/* the list replaces the board's map and its tools; the Library drawer still opens over it to add references */
+body.pj-listmode #cv-vp, body.pj-listmode .cv-bar, body.pj-listmode .cv-top, body.pj-listmode #cv-hint, body.pj-listmode #cv-sel, body.pj-listmode #cv-fmt, body.pj-listmode #pj-blank { display: none !important; }
+.pj-list { position: absolute; inset: 0; z-index: 5; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 14px calc(40px + env(safe-area-inset-bottom, 0px)); background: var(--backdrop, var(--bg)); }
+.pj-list[hidden] { display: none; }
+.pjl-sec { margin: 0 0 26px; }
+.pjl-sec h4 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 10px; font: 500 15px var(--ui); color: var(--text); letter-spacing: -.01em; }
+.pjl-sec h4 em { font-style: normal; font-size: 12.5px; font-weight: 400; color: var(--faint); }
+.pjl-note { margin: 0 0 8px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); color: var(--text); font: 400 15px/1.45 var(--ui); overflow-wrap: anywhere; }
+.pjl-todo { list-style: none; margin: 0; padding: 4px 0; border-radius: 12px; background: var(--surface-2); }
+.pjl-todo li label { display: flex; align-items: flex-start; gap: 12px; padding: 10px 14px; font: 400 15px/1.35 var(--ui); color: var(--text); }
+.pjl-todo input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--text); }
+.pjl-todo input:checked + span { color: var(--faint); text-decoration: line-through; }
+.pjl-shot { display: flex; gap: 12px; margin: 0 0 12px; }
+.pjl-shot-pic { position: relative; flex: none; width: 46%; border-radius: 10px; overflow: hidden; background: var(--surface-2); }
+.pjl-shot-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pjl-shot-pic b { position: absolute; left: 6px; top: 6px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; display: grid; place-items: center; background: rgba(10, 10, 9, .7); color: #fff; font: 600 11.5px var(--ui); }
+.pjl-shot-tx { min-width: 0; font-size: 14px; line-height: 1.4; color: var(--text); }
+.pjl-shot-tx p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.pjl-shot-meta { font-size: 12px; color: var(--muted); }
+.pjl-audio { color: var(--muted); }
+.pj-list .faint { color: var(--faint); font-size: 13.5px; margin: 0; }
+.pjl-grid { columns: 2; column-gap: 8px; }
+.pjl-card { position: relative; display: block; width: 100%; margin: 0 0 8px; padding: 0; border: 0; border-radius: 12px; overflow: hidden; break-inside: avoid; background: var(--ph, var(--surface-2)); cursor: pointer; }
+.pjl-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pjl-card span { display: block; padding: 12px; text-align: left; font: 500 13px/1.35 var(--ui); color: var(--text); }
+.pjl-card.gone { aspect-ratio: 4 / 3; display: grid; place-items: center; cursor: default; }
+.pjl-card.gone span { color: var(--faint); text-align: center; }
+.pjl-play { position: absolute; right: 8px; bottom: 8px; width: 26px; height: 26px; border-radius: 50%; background: rgba(10, 10, 9, .6); }
+.pjl-play::after { content: ''; position: absolute; left: 10px; top: 8px; border-left: 9px solid #fff; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+.pjl-card:active { scale: .98; }
+.pjl-empty { padding: 48px 12px; text-align: center; color: var(--muted); }
+.pjl-empty h3 { margin: 0 0 6px; font: 500 17px var(--ui); color: var(--text); }
+.pjl-empty p { margin: 0 0 16px; font-size: 14px; }
+/* boards inside the project, and the way back up from one */
+.pjl-board { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 8px; padding: 12px 14px; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--text); font: 500 15px var(--ui); text-align: left; cursor: pointer; }
+.pjl-board span { flex: none; width: 22px; height: 22px; display: grid; place-items: center; color: var(--muted); }
+.pjl-board span svg { width: 20px; height: 20px; }
+.pjl-board b { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pjl-board em { font-style: normal; font-size: 13px; color: var(--muted); }
+.pjl-up { margin-bottom: 18px; background: none; padding-left: 4px; }
+/* a small phone: the project's header takes less of the screen while the list shows (the description shrinks to one line) */
+@media (max-width: 760px) {
+  body.pj-listmode .pj-brief:not(:focus) { max-height: 1.5em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  body.pj-listmode .pj-viewseg { margin-top: 6px; }
+}
+.pjl-sub { margin: 4px 0 6px; font: 500 13.5px var(--ui); color: var(--text); }
+.pjl-sub em { font-style: normal; font-weight: 400; color: var(--faint); font-size: 12.5px; }
+.pjl-sec .pjl-todo, .pjl-sec .pjl-note, .pjl-sec .pjl-grid { margin-bottom: 10px; }
 </style>
 
 <header class="top">
@@ -10620,6 +10675,7 @@ function openCanvas(id) {
     syncBlank()
     scheduleGeom()
     syncProjectRefsSoon()
+    pjListSoon() // (the phone list follows the board)
     if (fit && CV.undo.length) fit = false // you've started adding: the view stays where you are
     if (fit && CV.items.size) { fit = false; requestAnimationFrame(() => fitAll(1)) } // the first time it has something on it (a new project's cards can arrive a moment after the empty canvas)
   }, e => toast('Couldn’t load this canvas: ' + e.message))
@@ -11858,7 +11914,7 @@ $('#cv-lib').addEventListener('click', e => {
   const sp = nextSpot(r)
   addItem({ type: 'ref', refId: r.id, ...sp })
   showSpot(sp)
-  if (mqPhone.matches) toast('Added to the canvas', { label: 'Show', run: () => { $('#cv-lib-close').click() } }) // (on a phone the drawer covers the board)
+  if (mqPhone.matches) toast(document.body.classList.contains('pj-listmode') ? 'Added to the project' : 'Added to the canvas', { label: 'Show', run: () => { $('#cv-lib-close').click(); setTimeout(() => { const c = document.querySelector(`#pj-list [data-pjl-ref="${CSS.escape(r.id)}"]`); if (c) c.scrollIntoView({ block: 'center', behavior: 'smooth' }) }, 250) } }) // (on a phone the drawer covers the board, or the list)
 })
 // a reference clicked in the panel goes into the next free spot: after the last card on the board's bottom row, or a new row
 // once that one is wide, so a few clicks build a tidy row instead of a pile in the middle
@@ -14512,6 +14568,7 @@ function closeProject() {
   closeQuick(); closeCvMenu()
   PJ.id = null; lsSet('dailies.project', null)
   renderProjects()
+  syncPjPhone() // (the phone list goes with the project)
 }
 // the canvas view lives inside the project page's frame while a project is open
 function mountCanvas(on) {
@@ -14564,6 +14621,7 @@ async function renderProject(p) {
       <div class="pj-stage" id="pj-stage"><div class="pj-blank" id="pj-blank" hidden><div class="pj-blank-in"><h3>Add your first reference</h3><p>Pick something from your Library. A note or a sketch can come first if you like.</p><div class="pj-blank-acts"><button class="btn primary" type="button" data-blank="ref"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>Reference</button><button class="btn" type="button" data-blank="text"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v3.5h-2V6.5h-4V18h2v2H9v-2h2V6.5H7v1H5z"/></svg>Text</button><button class="btn" type="button" data-blank="pen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.2 3.4a2 2 0 0 1 2.8 0l2.6 2.6a2 2 0 0 1 0 2.8L9.8 19.6 4 21l1.4-5.8z"/></svg>Sketch</button></div></div></div></div>`
     mountCanvas(true)
   } else mountCanvas(true)
+  syncPjPhone() // (a phone: the project as a list, with the board one tap away)
   const name = $('#pj-name'), brief = $('#pj-brief')
   if (document.activeElement !== name) name.value = p.name || ''
   if (document.activeElement !== brief && !PJ.briefTimer) brief.value = p.brief || ''
@@ -14963,6 +15021,103 @@ $('#d-by').addEventListener('click', e => {
   const k = b.dataset.creator
   while (stack.length) closeTop()
   filterTo(() => { S.creator = k })
+})
+// ---- a project on a phone: a list you can read, with the board one tap away
+// On a phone the board is a tiny map you have to pinch around, with drawing tools made for a mouse. So a project opens as a list
+// (Rohit, 30 Nov: "fix the phone thing first"): its notes, to-dos you can tick, the storyboard as numbered shots, and its
+// references in two columns (grouped by the board's columns when there are any). Tapping a reference opens it big, and the
+// arrows walk through the project's references. "Board" switches to the board itself; the choice is remembered on this phone.
+const PJL_KEY = 'dailies:pjview'
+const pjListOn = () => mqPhone.matches && lsGet(PJL_KEY) !== 'board'
+let pjListT = 0
+const pjListSoon = () => { clearTimeout(pjListT); pjListT = setTimeout(() => { if (document.body.classList.contains('pj-listmode')) renderPjList() }, 120) }
+function syncPjPhone() {
+  const top = $('#pj-wrap .pj-top'), cv = $('#canvas-view')
+  const inProject = !!(PJ.id && top)
+  if (inProject && !top.querySelector('.pj-viewseg')) top.insertAdjacentHTML('beforeend', '<div class="pj-viewseg" role="tablist" aria-label="Show the project as"><button type="button" role="tab" data-pjview="list">List</button><button type="button" role="tab" data-pjview="board">Board</button></div>')
+  if (!$('#pj-list')) cv.insertAdjacentHTML('beforeend', '<div class="pj-list" id="pj-list" hidden></div>')
+  const on = inProject && pjListOn()
+  document.body.classList.toggle('pj-listmode', on)
+  $('#pj-list').hidden = !on
+  if (top) for (const b of top.querySelectorAll('[data-pjview]')) b.setAttribute('aria-selected', String((b.dataset.pjview === 'list') === on))
+  if (on) renderPjList()
+}
+mqPhone.addEventListener('change', () => { if (typeof projectsOn === 'function' && projectsOn()) syncPjPhone() })
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-pjview]'); if (!b) return
+  lsSet(PJL_KEY, b.dataset.pjview)
+  syncPjPhone()
+  if (b.dataset.pjview === 'board') requestAnimationFrame(() => fitAll(1))
+})
+function renderPjList() {
+  const box = $('#pj-list'); if (!box || !CV.id) return
+  const G = geomAll(), byPos = (a, b) => ((G.get(a[0]) || {}).y || 0) - ((G.get(b[0]) || {}).y || 0) || ((G.get(a[0]) || {}).x || 0) - ((G.get(b[0]) || {}).x || 0)
+  const items = [...CV.items.entries()].sort(byPos)
+  const cols = items.filter(([, it]) => it.type === 'column')
+  const inCol = new Set(cols.map(([id]) => id)), loose = ([, it]) => !(it.col && inCol.has(it.col)) // (what sits in a column is listed under that column)
+  const texts = items.filter(([, it]) => it.type === 'text' && (it.text || '').trim()).filter(loose)
+  const todos = items.filter(([, it]) => it.type === 'todo').filter(loose)
+  const shots = (typeof shotOrder === 'function' ? shotOrder(G) : []).filter(s => loose([s.id, s.it]))
+  const boards = items.filter(([, it]) => it.type === 'board').filter(loose)
+  const cards = items.filter(([, it]) => (it.type === 'ref' || it.type === 'image')).filter(loose)
+  const sketches = items.some(([, it]) => it.type === 'stroke' || it.type === 'arrow')
+  const here = CV.list.find(c => c.id === CV.id), parent = here && here.parent && CV.list.find(c => c.id === here.parent)
+  const card = ([id, it]) => {
+    const r = it.type === 'ref' ? byId(it.refId) : null
+    if (it.type === 'ref' && !r) return `<div class="pjl-card gone"><span>This reference was deleted</span></div>`
+    const pic = r ? (r.thumb || r.image ? wallSrc(r) : null) : it.image ? imgSrc(it.image) : null
+    const ar = r ? ratio(r) : it.w && it.h ? Math.min(1.78, Math.max(.5, it.h / it.w)) : 1
+    return `<button type="button" class="pjl-card" ${r ? `data-pjl-ref="${esc(r.id)}"` : ''} style="aspect-ratio:${(1 / ar).toFixed(3)}${r ? phOf(r) : ''}" aria-label="${esc(r ? titleOf(r).slice(0, 90) : 'Picture')}">${pic ? `<img alt="" loading="lazy" src="${esc(pic)}"${r ? focusAttr(r) : ''}>` : `<span>${esc(r ? headOf(r).slice(0, 90) : '')}</span>`}${r && (r.video || r.kind === 'video' || r.kind === 'reel') ? '<i class="pjl-play" aria-hidden="true"></i>' : ''}</button>`
+  }
+  const note = it => `<p class="pjl-note">${esc(it.text).replace(/\n/g, '<br>')}</p>`
+  const todoList = (id, it) => `<ul class="pjl-todo">${(it.items || []).map((x, i) => `<li><label><input type="checkbox" data-pjl-todo="${esc(id)}" data-i="${i}"${x.d ? ' checked' : ''}${S.canWrite ? '' : ' disabled'}><span>${esc(x.t || 'Item')}</span></label></li>`).join('')}</ul>`
+  const shotRow = (it, n) => { const r = it.refId && byId(it.refId), pic = it.image ? imgSrc(it.image) : r && (r.thumb || r.image) ? wallSrc(r) : null, ar = (typeof SHOT_AR !== 'undefined' && SHOT_AR[it.ar]) || .5625
+    return `<div class="pjl-shot"><div class="pjl-shot-pic" style="aspect-ratio:${(1 / ar).toFixed(3)}">${pic ? `<img alt="" loading="lazy" src="${esc(pic)}">` : ''}${n ? `<b>${n}</b>` : ''}</div><div class="pjl-shot-tx"><span class="pjl-shot-meta">${esc([it.size, it.move, `${(+it.dur || 3).toFixed(1)}s`].filter(Boolean).join(' · '))}</span>${it.desc ? `<p>${esc(it.desc)}</p>` : '<p class="faint">No description yet</p>'}${it.audio ? `<p class="pjl-audio">♪ ${esc(it.audio)}</p>` : ''}</div></div>` }
+  const boardRow = it => `<button type="button" class="pjl-board" ${it.canvasId ? `data-pjl-board="${esc(it.canvasId)}"` : 'disabled'}><span>${BOARD_IC}</span><b>${esc(it.title || 'Board')}</b><em>Open</em></button>`
+  const sec = (title, body, n) => body ? `<section class="pjl-sec"><h4>${title}${n ? ` <em>${n}</em>` : ''}</h4>${body}</section>` : ''
+  let html = ''
+  if (parent) html += `<button type="button" class="pjl-board pjl-up" data-pjl-board="${esc(parent.id)}"><span>←</span><b>${esc(parent.name || 'Back')}</b><em>Back</em></button>` // (inside a board within the project: the way back up)
+  html += sec('Notes', texts.map(([, it]) => note(it)).join(''))
+  html += todos.map(([id, it]) => { const list = it.items || [], done = list.filter(x => x.d).length; return sec(esc(it.title || 'To do'), todoList(id, it), list.length ? `${done}/${list.length}` : '') }).join('')
+  html += sec('Storyboard', shots.map((s, i) => shotRow(s.it, i + 1)).join(''), shots.length ? `${shots.length} · ${fmtDur(shots.reduce((a, s) => a + (+s.it.dur || 3), 0))}` : '')
+  html += sec('Boards', boards.map(([, it]) => boardRow(it)).join(''))
+  html += cols.map(([cid, c]) => { // a column's cards of every kind, in the column's own order
+    const kids = items.filter(([, it]) => it.col === cid).sort((a, b) => (a[1].idx ?? 0) - (b[1].idx ?? 0))
+    // in the column's own order; pictures next to each other share a two-column grid
+    let body = '', run = []
+    const flush = () => { if (run.length) body += `<div class="pjl-grid">${run.map(card).join('')}</div>`; run = [] }
+    for (const k of kids) {
+      const [id, it] = k
+      if (it.type === 'ref' || it.type === 'image') { run.push(k); continue }
+      flush()
+      if (it.type === 'text' && (it.text || '').trim()) body += note(it)
+      else if (it.type === 'todo') { const list = it.items || []; body += `<div class="pjl-sub">${esc(it.title || 'To do')}${list.length ? ` <em>${list.filter(x => x.d).length}/${list.length}</em>` : ''}</div>` + todoList(id, it) }
+      else if (it.type === 'shot') body += shotRow(it, 0)
+      else if (it.type === 'board') body += boardRow(it)
+    }
+    flush()
+    return sec(esc(c.title || 'Column'), body || '<p class="faint">Empty column</p>', kids.length || '')
+  }).join('')
+  html += sec(cols.length ? 'Everything else' : 'References', cards.length ? `<div class="pjl-grid">${cards.map(card).join('')}</div>` : '', cards.length || '')
+  if (!html || html.startsWith('<button type="button" class="pjl-board pjl-up"') && html.indexOf('pjl-sec') < 0) html += sketches
+    ? `<div class="pjl-empty"><h3>This board has sketches</h3><p>Lines and arrows don't fit a list: switch to Board to see them.</p><button type="button" class="btn" data-pjview="board">Show the board</button></div>`
+    : `<div class="pjl-empty"><h3>Nothing on this board yet</h3><p>Add references from your Library, or switch to the board to write and draw.</p>${S.canWrite ? '<button type="button" class="btn primary" data-pjl-add>Add references</button>' : ''}</div>`
+  if (box.dataset.html !== html) { const y = box.scrollTop; box.innerHTML = html; box.dataset.html = html; box.scrollTop = y } // (nothing changed: leave it, scroll and all)
+  box.dataset.refs = [...box.querySelectorAll('[data-pjl-ref]')].map(b => b.dataset.pjlRef).join(',') // (the big view's arrows walk the list in the order it's shown)
+}
+$('#canvas-view').addEventListener('click', e => {
+  const r = e.target.closest('[data-pjl-ref]')
+  if (r) { const list = ($('#pj-list').dataset.refs || '').split(',').map(byId).filter(Boolean); openDetail(r.dataset.pjlRef, list); return }
+  const bd = e.target.closest('[data-pjl-board]'); if (bd) { openBoard(bd.dataset.pjlBoard); return }
+  if (e.target.closest('[data-pjl-add]')) $('#pj-addrefs')?.click()
+})
+$('#canvas-view').addEventListener('change', e => {
+  const c = e.target.closest('[data-pjl-todo]'); if (!c || !S.canWrite) return
+  const it = CV.items.get(c.dataset.pjlTodo); if (!it) return
+  const before = (it.items || []).map(x => ({ ...x })), after = before.map((x, i) => i === +c.dataset.i ? { ...x, d: c.checked } : x)
+  it.items = after
+  updateItem(c.dataset.pjlTodo, { items: before }, { items: after })
+  pjListSoon()
 })
 </script>
 </body></html>
