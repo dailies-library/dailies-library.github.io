@@ -832,6 +832,9 @@ body.canvas-mode .tagdrawer, body.notes-mode .tagdrawer { display: none; }
 .sep { flex: none; width: 1px; background: var(--line-2); margin: 4px 4px; }
 
 main { padding: 32px 40px 96px; }
+/* the row ran out of room: the apps and the end tabs show as icons, so nothing is hidden under the buttons */
+.tabs.tight1 .tab.icontab.intabs:not([aria-pressed="true"]):not(.on), .tabs.tight .tab.icontab:not([aria-pressed="true"]):not(.on) { width: 46px; padding: 0; gap: 0; }
+.tabs.tight1 .tab.icontab.intabs:not([aria-pressed="true"]):not(.on) .nm, .tabs.tight .tab.icontab:not([aria-pressed="true"]):not(.on) .nm { display: none; }
 /* your #tags as collections (Cosmos-style shelf) above the grid, on the unfiltered view */
 .shelf { position: relative; margin: 0 0 34px; }
 /* each row folds away from its title; remembered per browser */
@@ -1613,6 +1616,9 @@ body.selecting .src { display: none; }
 /* the author in the panel, when you've saved from them more than once: a link to all of it (Creator memory) */
 .d-creator { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; cursor: pointer; }
 .d-creator:hover { text-decoration-color: currentColor; }
+.empty-go { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
+.empty-go .n { margin-left: 4px; opacity: .6; }
+.drop.phonepick { min-height: 48px; border-style: solid; border-color: var(--line-2); color: var(--text); font-weight: 500; }
 /* quick save: a link box under Save (or above the + button on phones); Enter saves straight away */
 .quick { position: fixed; z-index: 72; width: min(440px, calc(100vw - 24px)); padding: 12px; border-radius: 14px; background: var(--raised); border: 1px solid var(--line-2); box-shadow: var(--shadow); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; } /* the column follows the panel's width, so Paste and Save stay inside it on phones */
 .quick .qrow { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 4px 0 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line-2); }
@@ -2620,6 +2626,7 @@ a, button, label, .card, input, select, summary { touch-action: manipulation; -w
   #add-form .foot { position: sticky; bottom: 0; padding: 12px 0 2px; background: linear-gradient(transparent, var(--bg) 30%); justify-content: flex-end; }
   #add-form .foot .btn { height: 48px; padding: 0 28px; font-size: 15px; }
 }
+#add-form .drop.phonepick { min-height: 48px; }
 /* ======== smoothness, everywhere ======== */
 html { scrollbar-gutter: stable; } /* opening a panel hides the page scrollbar: keep its space so nothing shifts sideways */
 /* panels, sheets and the detail view: the dim fades, the panel lifts in, and both ease out when closed */
@@ -5575,6 +5582,17 @@ addEventListener('pagehide', markSeen)
 // the boards (Pinterest) or collections (Instagram) of the app you picked, each with three of its pictures
 // Update a row of buttons in place: a button that is still there keeps its element (so its colour and size
 // fade to the new look instead of snapping), new ones appear, gone ones leave. Keyed by the data- attribute.
+// the tab row never hides a tab under the buttons: when it would run out of room (a "New" chip appeared, a long board name),
+// Slack, Categories, Notes and the apps fall back to their icons, the way a narrower screen shows them
+function fitTabs() {
+  const nav = $('#sources')
+  if (!nav || !nav.offsetParent) return
+  nav.classList.remove('tight', 'tight1')
+  if (nav.scrollWidth <= nav.clientWidth + 1) return
+  nav.classList.add('tight1') // first just Slack, Categories and Notes become icons
+  if (nav.scrollWidth > nav.clientWidth + 1) nav.classList.add('tight') // still no room: the apps too
+}
+addEventListener('resize', () => fitTabs())
 function morphRow(box, html) {
   const key = (el, seen) => {
     let k = el.className && String(el.className).includes('div') && !el.hasAttribute('data-source') ? 'div' : null
@@ -5742,7 +5760,7 @@ function render() {
   const special = (S.smart ? `<button class="tab special" data-clear="smart" title="${S.smart.group ? 'A group Dailies found' : 'Found by meaning: ' + esc(S.smart.q)}. Click to clear">✦ ${S.smart.group ? esc(S.smart.group) + ' · ' + S.filtered.length : S.filtered.length + ' by meaning'}${X}</button>` : '') +
     (S.similar ? `<button class="tab special" data-clear="similar" title="Clear">Similar to ${esc(titleOf(byId(S.similar) || {}).slice(0, 24))}${X}</button>` : '') +
     (S.color ? `<button class="tab special" data-clear="color" title="Clear"><i class="sw" style="background:${COLORS.find(c => c[0] === S.color)?.[1]}"></i>${esc(S.color)}${X}</button>` : '')
-  const newCount = S.since ? S.refs.filter(isNew).length : 0
+  const newCount = S.since ? S.refs.filter(r => isNew(r) && !isSite(r) && r.kind !== 'note').length : 0 // (what New shows on the wall: never more than All)
   const newTab = (newCount || S.newOnly ? `<button class="tab newtab" data-new aria-pressed="${S.newOnly}" title="Saved since your last visit"><i></i>New <span class="n">${newCount}</span></button>` : '')
   // Categories and Slack: at the end of the tabs on a computer; on a phone they sit at the left of the line with Type and Sort (#tabtail)
   const tailHtml = `<button class="tab icontab hashtab${S.tag || S.unsorted || S.hashOpen ? ' on' : ''}" data-hash aria-expanded="${!!S.hashOpen}" aria-label="Categories and hashtags" title="Categories">${CAT_ICON}<span class="nm">Categories</span></button>` + `<button class="tab icontab" data-via="slack" aria-pressed="${S.via === 'slack' || (S.via === 'notes' && !!slackCount)}" aria-label="Slack, ${slackCount}" title="Shared to #${esc(S.settings?.channelName || 'Slack')} · ${slackCount}">${tabGlyph('slack')}<span class="nm">Slack</span></button>` +
@@ -5797,6 +5815,7 @@ function render() {
   const stacked = [S.kind || S.type || S.fmt || S.motion, S.tag, S.creator, S.color, S.q || S.smart, S.similar, S.newOnly, S.unsorted].filter(Boolean).length
   $('#schips').innerHTML = special + (stacked >= 2 ? '<button type="button" class="tab clearall" data-clearall title="Clear every filter">× Clear</button>' : '')
   morphRow(nav, navHtml)
+  fitTabs()
   morphRow($('#tabtail'), tailHtml + shuffleHtml)
   $('#kinds').hidden = false
   $('#shuffle-btn').setAttribute('aria-pressed', 'false') // a button you press, not a switch
@@ -5838,6 +5857,14 @@ function render() {
     empty.innerHTML = working ? `<h2>Bringing in your pins</h2><p>They appear here as they arrive, newest first. You can keep using Dailies meanwhile.</p>` : window.DAILIES_WEB ? '<h2>Nothing saved yet</h2><p>Press <b>Save</b> and paste a link, or <button class="linkbtn" type="button" data-get-ext>get the Chrome extension</button> and save from any page with one click. Have a Dailies file already? Bring it in from <b>Settings → Your data</b>.</p>'
       : window.DAILIES_DESKTOP ? '<h2>Nothing saved yet</h2><p>Press <b>Save</b> and paste a link from Instagram, YouTube, X, TikTok, Pinterest or anywhere else. Already using Dailies on claude.ai? Bring your library over from <b>Settings → Your data</b>.</p>'
       : `<h2>Nothing saved yet</h2><p>Share a link to <b>#${esc(S.settings?.channelName || 'your references channel')}</b> in Slack, or press <b>Save</b> and paste one here.</p>`
+  } else if (!S.filtered.length && plainView && S.source === 'all' && !S.via && !S.creator && !S.unsorted && !S.fmt && !S.motion) { // everything saved so far is a website or a note: they live on their own pages, not the wall
+    const sites = S.refs.filter(isSite).length, notes = S.refs.filter(r => r.kind === 'note').length
+    empty.hidden = false
+    empty.classList.remove('working')
+    empty.innerHTML = `<h2>Saved</h2><p>${sites && notes ? 'Websites and notes have pages of their own' : sites ? 'Websites have a page of their own' : 'Notes have a page of their own'}: pictures, videos and posts you save show up here on the wall.</p><div class="empty-go">${sites ? `<button class="btn" type="button" data-go-sites>Websites <span class="n">${sites}</span></button>` : ''}${notes ? `<button class="btn" type="button" data-go-notes>Notes <span class="n">${notes}</span></button>` : ''}</div>`
+    const gs = empty.querySelector('[data-go-sites]'), gn = empty.querySelector('[data-go-notes]')
+    if (gs) gs.onclick = () => $('[data-view="sites"]').click()
+    if (gn) gn.onclick = () => { S.via = 'notes'; render() }
   } else if (!S.filtered.length) {
     empty.hidden = false
     empty.innerHTML = `<h2>No matches</h2><p>Nothing matches${S.q ? ` “${esc(S.q)}”` : ' these filters'}.</p><button class="btn" id="clear" type="button">Clear filters</button>`
@@ -6119,7 +6146,7 @@ addEventListener('resize', sizeForScreen)
 addEventListener('focus', sizeForScreen)
 let qTimer
 $('#q').addEventListener('input', e => { clearTimeout(qTimer); qTimer = setTimeout(() => { S.q = e.target.value; S.smart = null; render(); renderSearchPanel() }, 120) })
-$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (webOn()) startWebSearch(W.scope, $('#q').value); else smartSearch($('#q').value.trim()) } if (e.key === 'Escape') { $('#spanel').hidden = true; $('#q').blur() } })
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (webOn()) startWebSearch(W.scope, $('#q').value); else smartSearch($('#q').value.trim()) } if (e.key === 'Escape') { clearTimeout(qTimer); if (!webOn() && ($('#q').value || S.q || S.smart)) { $('#q').value = ''; S.q = ''; S.smart = null; render() } $('#spanel').hidden = true; $('#q').blur() } }) // (Esc: the search goes, results and all)
 $('#q').addEventListener('focus', () => { renderSearchPanel(); $('#spanel').hidden = false })
 document.addEventListener('mousedown', e => { if (!$('#spanel').hidden && !e.target.closest('.searchwrap')) $('#spanel').hidden = true })
 $('#sp-colors').addEventListener('click', e => { const b = e.target.closest('[data-color]'); if (!b) return; S.color = S.color === b.dataset.color ? null : b.dataset.color; render(); renderSearchPanel() })
@@ -7390,8 +7417,12 @@ function openAdd(pre = {}) {
   openOverlay($('#add'))
   setTimeout(() => (pre.url || pre.image ? $('#add-note') : $('#add-url')).focus(), 30)
 }
-// the "or an image" option is for the computer; a phone's Save screen is just the link (a picture from Photos is offered after saving)
-const syncDrop = () => { $('#drop').hidden = !S.assets || (mqPhone.matches && !pending) }
+// a picture to save: drop, paste or choose one on a computer; on a phone, one tap opens Photos
+const syncDrop = () => {
+  $('#drop').hidden = !S.assets
+  if (!pending) $('#drop-text').textContent = mqPhone.matches ? 'or choose a photo' : '…or drop, paste or choose an image'
+  $('#drop').classList.toggle('phonepick', mqPhone.matches && !pending)
+}
 function setPending(blob) {
   pending = blob
   syncDrop()
@@ -11281,12 +11312,14 @@ function libList() {
 }
 function renderLib() {
   const all = libList(), list = all.slice(0, 300)
-  $('#cv-lib-count').textContent = all.length === S.refs.length ? String(all.length) : `${all.length} of ${S.refs.length}`
+  const q = $('#cv-lib-q').value.trim()
+  const total = q ? S.refs.length : S.refs.filter(r => matches(r, { source: 'all', board: null, via: null, kind: null, type: null, fmt: null, tag: null, terms: [] })).length // (what the drawer can show: notes and websites only come up when you search for them)
+  $('#cv-lib-count').textContent = all.length === total ? String(all.length) : `${all.length} of ${total}`
   const sig = list.map(r => r.id + (r.image || '')).join() + '|' + [...LIB.sel].join() + '|' + LIB.tag + '|' + S.refs.length
   if (sig === LIB.sig && $('#cv-lib').firstChild) { renderLibFoot(all); return } // nothing that shows has changed: keep the pictures as they are
   LIB.sig = sig
   const counts = tagCounts(), tags = Object.keys(counts).sort((a, b) => counts[b] - counts[a]).slice(0, 80), stills = S.refs.filter(isStill).length
-  $('#cv-lib-tags').innerHTML = `<button type="button" class="kchip" data-ltag="" aria-pressed="${!LIB.tag}">All<span class="n">${S.refs.length}</span></button>` + (stills ? `<button type="button" class="kchip" data-ltag="~stills" aria-pressed="${LIB.tag === '~stills'}">Stills<span class="n">${stills}</span></button>` : '') + tags.map(t => `<button type="button" class="kchip" data-ltag="${esc(t)}" aria-pressed="${LIB.tag === t}">${esc(t)}<span class="n">${counts[t]}</span></button>`).join('')
+  $('#cv-lib-tags').innerHTML = `<button type="button" class="kchip" data-ltag="" aria-pressed="${!LIB.tag}">All<span class="n">${total}</span></button>` + (stills ? `<button type="button" class="kchip" data-ltag="~stills" aria-pressed="${LIB.tag === '~stills'}">Stills<span class="n">${stills}</span></button>` : '') + tags.map(t => `<button type="button" class="kchip" data-ltag="${esc(t)}" aria-pressed="${LIB.tag === t}">${esc(t)}<span class="n">${counts[t]}</span></button>`).join('')
   $('#cv-lib').classList.toggle('picking', LIB.sel.size > 0)
   $('#cv-lib').innerHTML = list.map(r => `<button type="button" class="t${LIB.sel.has(r.id) ? ' picked' : ''}" draggable="true" data-ref="${esc(r.id)}" aria-label="${esc(titleOf(r).slice(0, 120))}">${
     picOf(r) ? `<img alt="" src="${esc(picOf(r))}"${focusAttr(r)} loading="lazy">` : `<div class="poster">${glyph(r.source)}<b>${esc(titleOf(r).slice(0, 90))}</b></div>`
