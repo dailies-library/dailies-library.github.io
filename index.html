@@ -1762,7 +1762,7 @@ body.canvas-mode .fab { display: none !important; }
 .toast {
   position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); z-index: 90; transform: translate(-50%, 16px); opacity: 0;
   background: var(--text); color: var(--bg); padding: 10px 15px; border-radius: 11px; font-weight: 500; font-size: 13.5px;
-  box-shadow: var(--shadow); transition: all .22s ease; pointer-events: none; max-width: calc(100vw - 32px);
+  box-shadow: var(--shadow); transition: opacity .2s ease, transform .34s var(--ease-out); pointer-events: none; max-width: calc(100vw - 32px); overflow: hidden;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .toast button { margin-left: 10px; border: 0; background: none; color: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
@@ -1857,6 +1857,27 @@ body.canvas-mode .top { border-bottom-color: var(--line-2); }
 body.notes-mode main, body.notes-mode .row2, body.notes-mode .searchwrap, body.notes-mode #shuffle-btn, body.notes-mode #typeslot, body.notes-mode #export-btn, body.notes-mode .fab { display: none !important; }
 body.notes-mode .row1 { padding-bottom: 12px; }
 body.notes-mode .top { border-bottom-color: var(--line-2); }
+/* not in your library: the top results from outside, right under a thin search (computer, with the extension) */
+.webhint.rich { display: block; padding: 18px 20px 6px; border-style: solid; border-color: var(--line); }
+.wh-head { font-size: 14.5px; color: var(--muted); margin-bottom: 14px; }
+.wh-src { margin-bottom: 16px; }
+.wh-h { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13.5px; }
+.wh-h svg { width: 17px; height: 17px; flex: none; }
+.wh-h b { color: var(--text); font-weight: 500; }
+.wh-h .linkbtn { margin-left: auto; }
+.wh-row { display: grid; grid-auto-flow: column; grid-auto-columns: 168px; gap: 10px; overflow-x: auto; scrollbar-width: thin; padding-bottom: 6px; scroll-snap-type: x proximity; }
+.wh-row .wr { margin: 0; height: 210px; scroll-snap-align: start; animation-delay: 0ms; }
+.wh-row .wr img { width: 100%; height: 100%; object-fit: cover; }
+.wh-wait { display: grid; grid-auto-flow: column; grid-auto-columns: 168px; gap: 10px; overflow: hidden; }
+.wh-wait i { height: 210px; border-radius: 12px; background: var(--surface-2); animation: whpulse 1.2s ease-in-out infinite alternate; }
+@keyframes whpulse { to { opacity: .45; } }
+.wh-note { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+.wh-note a { color: inherit; text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) { .wh-wait i { animation: none; } }
+.wh-row.wide, .wh-wait.wide { grid-auto-columns: 280px; }
+.wh-row.wide .wr, .wh-wait.wide i { height: 158px; }
+.wh-row.fresh .wr { animation: cardin .32s cubic-bezier(.23, 1, .32, 1) backwards; }
+.wh-row.fresh .wr:nth-child(2) { animation-delay: 30ms; } .wh-row.fresh .wr:nth-child(3) { animation-delay: 60ms; } .wh-row.fresh .wr:nth-child(4) { animation-delay: 90ms; } .wh-row.fresh .wr:nth-child(n+5) { animation-delay: 120ms; }
 /* ---- Notes: Apple Notes-ish, a list on the left and a page on the right */
 /* notes sit on a warm desk: the open note is a sheet of graphite paper with a little grain, not the black wall */
 #notes-view { --nt-accent: #f5c542; --desk: #161511; --paper: #25231e; --paper-edge: rgba(255, 236, 190, .1); --ink: #f1ebdf; --ink-soft: #aea795; --side: #1c1b17;
@@ -2655,6 +2676,26 @@ main, #canvas-view:not([hidden]), #notes-view:not([hidden]) { animation: viewin 
 input, textarea, select, .field { transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
 
+/* ======== motion tokens (30 Nov): one strong ease-out for things arriving, one ease-in-out for things moving ======== */
+:root { --ease-out: cubic-bezier(.23, 1, .32, 1); --ease-in-out: cubic-bezier(.77, 0, .175, 1); }
+/* the note at the bottom: "Saving…" with a thin moving line, then it turns into "Saved" in place with a small nudge */
+.toast.busy { padding-bottom: 12px; }
+.toast .tbar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; overflow: hidden; background: color-mix(in srgb, var(--bg) 18%, transparent); }
+.toast .tbar::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; background: var(--bg); opacity: .75; border-radius: 2px; animation: tbar 1.1s var(--ease-in-out) infinite; will-change: transform; }
+.toast:not(.show) .tbar, .toast:not(.busy) .tbar { display: none; } /* (gone with the note: no animation left running behind it) */
+@keyframes tbar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+.toast.bump { animation: tbump .24s var(--ease-out); }
+@keyframes tbump { from { scale: .97; } }
+/* the card you just saved: a soft accent ring that fades, so your eye lands on it */
+.card.justsaved { outline: 2px solid var(--accent); outline-offset: 3px; animation: justsaved 1.8s var(--ease-out) forwards; }
+@keyframes justsaved { 0% { outline-color: transparent; outline-offset: 10px; } 18% { outline-color: var(--accent); outline-offset: 3px; } 70% { outline-color: var(--accent); } 100% { outline-color: transparent; outline-offset: 3px; } }
+/* the big view's picture: the small one is there at once, the sharp one paints over it */
+#d-stage img.dpic { background-color: var(--surface-2); }
+@media (prefers-reduced-motion: reduce) { .toast .tbar::after { animation: none; left: 0; width: 100%; opacity: .4; } .card.justsaved { animation: none; outline-color: var(--accent); } }
+/* the big view comes into focus: the small picture shows blurred at once, the sharp one lands and the blur lifts (a lens pull) */
+#d-stage img.dpic.soft:not(.ready) { filter: blur(10px); }
+#d-stage img.dpic.soft { transition: filter .24s var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { #d-stage img.dpic.soft:not(.ready) { filter: none; } }
 /* ---- the ElevenLabs-like finish, both themes */
 body { letter-spacing: -.005em; }
 .st-head b, .imp-body h2, #import h2, .dlg h2 { font-weight: 300 !important; letter-spacing: -.025em; }
@@ -4572,8 +4613,13 @@ const newId = p => p + '-' + Date.now().toString(36) + Math.random().toString(36
 
 let toastTimer
 let toastShownAt = 0, toastFor = 0
+let toastAct = false, busyTimer = 0
 function toast(msg, action) {
   const el = $('#toast')
+  clearTimeout(busyTimer)
+  toastBump(el)
+  el.classList.remove('busy')
+  toastAct = !!action && /^undo$/i.test(action.label) // (only an Undo is held on screen a moment: "Saved · View" and the rest give way at once)
   el.innerHTML = esc(msg) + (action ? `<button type="button">${esc(action.label)}</button>` : '')
   if (action) el.querySelector('button').onclick = () => { action.run(); el.classList.remove('show') }
   el.classList.add('show')
@@ -4581,6 +4627,33 @@ function toast(msg, action) {
   toastShownAt = Date.now(); toastFor = action ? (action.ms || 5000) : 2800
   toastTimer = setTimeout(() => el.classList.remove('show'), toastFor)
 }
+// while something is on its way (a save, an upload): the note shows at once with a thin moving line, and the next toast() replaces
+// it in place, so "Saving…" turns into "Saved" without the note leaving and coming back
+// A quick save never shows "Saving…" at all (it would flash for a blink): the note appears only if the wait passes 200 ms, and once
+// shown it stays at least 450 ms so it reads. An Undo still on screen isn't pushed away by it.
+const toastFreshAction = () => toastAct && $('#toast').classList.contains('show') && Date.now() - toastShownAt < 1500 // (the same grace a tap gets before it dismisses an Undo)
+function toastBusy(msg) {
+  clearTimeout(busyTimer)
+  busyTimer = setTimeout(() => {
+    if (toastFreshAction()) return // (an Undo is showing: leave it be)
+    const el = $('#toast')
+    toastBump(el)
+    toastAct = false
+    el.innerHTML = esc(msg) + '<i class="tbar" aria-hidden="true"></i>'
+    el.classList.add('show', 'busy')
+    clearTimeout(toastTimer)
+    toastShownAt = Date.now(); toastFor = 60000
+    toastTimer = setTimeout(() => el.classList.remove('show', 'busy'), toastFor) // (never stuck: a save that never answers lets go after a minute)
+  }, 200)
+}
+// the end of a wait ("Saved", "Couldn't save"): after the busy note has been readable, and after a fresh Undo has had its time
+function toastDone(msg, action) {
+  clearTimeout(busyTimer)
+  const el = $('#toast'), age = Date.now() - toastShownAt
+  const wait = el.classList.contains('busy') && el.classList.contains('show') ? Math.max(0, 450 - age) : toastFreshAction() ? Math.max(0, 1500 - age) : 0
+  if (wait) setTimeout(() => toast(msg, action), wait); else toast(msg, action)
+}
+function toastBump(el) { if (!el.classList.contains('show')) return; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump') } // (a new message while one shows: a small nudge says "this is new")
 // a toast never outstays its time: a phone pauses timers while the page is in the background, so check on return;
 // and a tap anywhere else after a moment dismisses it (Undo stays reachable for its first second and a half)
 document.addEventListener('visibilitychange', () => { if (!document.hidden && $('#toast').classList.contains('show') && Date.now() - toastShownAt > toastFor) $('#toast').classList.remove('show') })
@@ -7075,7 +7148,13 @@ function fillDetail(r) {
   const anim = VIDEO_PREVIEWS && r.media === 'gif' && (r.video ? `<video src="${esc(imgSrc(r.video))}" muted autoplay loop playsinline></video>` : r.gif ? `<img alt="" src="${esc(imgSrc(r.gif))}">` : '')
   const vr = vidRatio(r), shape = vr ? ` style="aspect-ratio:${(1 / vr).toFixed(4)};object-fit:cover"` : '' // a video keeps its own shape here
   const yp2 = ytPic(r)
-  const pic = anim ? anim : r.image ? `<img alt="" src="${esc(imgSrc(r.image))}"${shape}>` : yp2 ? ytImg(yp2) : `<div class="poster">${glyph(r.source)}<span class="code mono">${esc(r.url ? shortCode(r.url) : '')}</span></div>`
+  // the picture's own shape is known: its box is there at once (no jump), holding the small picture already loaded on the wall,
+  // blurred, which comes into focus as the sharp one lands. No small one: the picture's own main colour holds the place.
+  const early = r.thumb && r.thumb !== r.image ? `background:url('${esc(imgSrc(r.thumb))}') center/cover no-repeat;` : ''
+  const W = +r.imageW, H = +r.imageH, box = !vr && W > 0 && H > 0 ? `aspect-ratio:${W}/${H};width:min(100cqw, calc(100cqh * ${(W / H).toFixed(4)}), ${W}px);height:auto;object-fit:contain;` : ''
+  const ph = (phOf(r).match(/#[0-9a-f]{6}/i) || [])[0], tint = ph && !early ? `background-color:${ph};` : ''
+  const picStyle = vr ? ` style="aspect-ratio:${(1 / vr).toFixed(4)};object-fit:cover;${early}"` : early || box || tint ? ` style="${box}${early}${tint}"` : ''
+  const pic = anim ? anim : r.image ? `<img alt="" class="dpic${early ? ' soft' : ''}" src="${esc(imgSrc(r.image))}"${picStyle}>` : yp2 ? ytImg(yp2) : `<div class="poster">${glyph(r.source)}<span class="code mono">${esc(r.url ? shortCode(r.url) : '')}</span></div>`
   // Claude pages can't embed other sites' players, so the picture itself opens the original
   if (r.kind === 'note') stage.innerHTML = `<div class="notecard">${esc(r.note)}</div>`
   else if (VIDEO_PREVIEWS && r.video && r.media !== 'gif') {
@@ -7309,6 +7388,9 @@ $('#detail').addEventListener('paste', e => {
   if (f) { e.preventDefault(); setThumbnail(f) }
 })
 
+// the sharp picture has arrived: drop the small one underneath (it would show through a transparent PNG)
+$('#d-stage').addEventListener('load', e => { const t = e.target; if (t.classList && t.classList.contains('dpic')) { t.classList.add('ready'); t.style.backgroundImage = 'none'; t.style.backgroundColor = 'transparent' } }, true)
+$('#d-stage').addEventListener('error', e => { const t = e.target; if (t.classList && t.classList.contains('dpic')) t.classList.add('ready') }, true) // (the sharp one failed: the small one stops being blurred)
 // ------------------------------------------------------------------ images
 async function dims(blob) {
   try { const b = await createImageBitmap(blob); const d = { w: b.width, h: b.height }; b.close && b.close(); return d } catch { return { w: null, h: null } }
@@ -7531,27 +7613,42 @@ $('#add-form').addEventListener('submit', async e => {
   if (!url && !pending && !note) { $('#add-url').focus(); return }
   const many = linksIn($('#add-url').value)
   if (many.length > 1) { closeTop(); saveLinks(many); return }
-  const btn = $('#add-save')
-  btn.disabled = true; btn.textContent = 'Saving…'
+  // no waiting on the Save button: the box closes now and the note at the bottom carries the save ("Saving…" → "Saved")
+  const prev = S.addPrev && S.addPrev.link === linkIn(url) ? S.addPrev : null
+  const pic = pending, image = pending || (prev && prev.blob) || null, into = !$('#add-proj').hidden && $('#add-proj').value
+  closeTop()
+  toastBusy(pending ? 'Uploading…' : 'Saving…')
   try {
-    const prev = S.addPrev && S.addPrev.link === linkIn(url) ? S.addPrev : null
-    const done = await saveRef({ url, note, tags, image: pending || (prev && prev.blob) || null, extra: prev ? { ...(prev.title ? { title: prev.title.slice(0, 300) } : {}), ...(prev.author ? { author: prev.author.slice(0, 200) } : {}), ...(prev.caption ? { caption: prev.caption.slice(0, 2000) } : {}) } : null })
-    const into = !$('#add-proj').hidden && $('#add-proj').value
+    const done = await saveRef({ url, note, tags, image, extra: prev ? { ...(prev.title ? { title: prev.title.slice(0, 300) } : {}), ...(prev.author ? { author: prev.author.slice(0, 200) } : {}), ...(prev.caption ? { caption: prev.caption.slice(0, 2000) } : {}) } : null })
     lsSet('dailies:quickproj', into || '')
     if (into && done.id) { addToProject(into, [done.id]); if (projectsOn()) renderProjects() }
-    closeTop()
-    if (!done.dup && url && !pending && !(prev && prev.blob) && isTouch() && S.assets && !webPrev()) toast('Saved. Its picture arrives when Dailies is open on your computer.', { label: 'Add picture', run: () => pickPictureFor(done.id) })
-    else toast(done.dup ? 'Already in your library. Note added.' : savedWhere(done), { label: 'View', run: () => openDetail(done.id) })
+    flashCard(done.id)
+    if (!done.dup && url && !pending && !(prev && prev.blob) && isTouch() && S.assets && !webPrev()) toastDone('Saved. Its picture arrives when Dailies is open on your computer.', { label: 'Add picture', run: () => pickPictureFor(done.id) })
+    else toastDone(done.dup ? 'Already in your library. Note added.' : savedWhere(done), { label: 'View', run: () => openDetail(done.id) })
   } catch (err) {
-    toast(err && err.code && /upload|unsupported|too_large|quota/.test(err.code) ? uploadError(err) : 'Couldn’t save: ' + (err.message || err.code))
-  } finally {
-    btn.disabled = false; btn.textContent = 'Save'
+    toastDone(err && err.code && /upload|unsupported|too_large|quota/.test(err.code) ? uploadError(err) : saveFailed(err), { label: 'Try again', ms: 8000, run: () => { openAdd({ url: url || '', note, image: pic || null }); if (tags.length) $('#add-tags').value = tags.map(t => '#' + t).join(' '); if (into && !$('#add-proj').hidden) $('#add-proj').value = into } })
   }
 })
 // a website stays off the All wall, so say where it went (30 Oct: the tester saved one and couldn't find it)
 const savedWhere = done => done.ref && isSite(done.ref) ? 'Saved to Websites' : 'Saved' // (the wall hears of the new ref a moment later)
 // shared by the Save dialog and the quick link box; returns { id, dup }
-async function saveRef({ url, note = '', tags = [], image = null, extra = null, auto = false }) {
+// the same link saved twice before the first save finished (a double tap, Save pressed again): the second waits for the first
+const SAVING = new Map() // link key → the save under way
+async function saveRef(o) {
+  const ck = o.url && !/^\s*(javascript|data|vbscript|file|blob):/i.test(o.url) && isWebLink(cleanUrl(o.url)) ? ((o.extra && o.extra.key) || dedupeKey(cleanUrl(o.url))) : null
+  if (ck && SAVING.has(ck)) {
+    const first = await SAVING.get(ck).catch(() => null)
+    if (first && first.id) { // the first save landed: this one's note and tags join it, as a duplicate's would
+      const had = (byId(first.id) || first.ref || {}), note = (o.note || '').trim(), tags = o.tags || []
+      if ((note && !(had.note || '').includes(note)) || tags.some(t => !(had.tags || []).includes(t))) await patch(first.id, { note: had.note && note && !had.note.includes(note) ? had.note + '\n\n' + note : (had.note || note), tags: [...new Set([...(had.tags || []), ...tags])] })
+      return { id: first.id, dup: true, ref: first.ref }
+    }
+  }
+  const run = saveRefNow(o)
+  if (ck) { SAVING.set(ck, run); run.finally(() => { if (SAVING.get(ck) === run) SAVING.delete(ck) }).catch(() => {}) }
+  return run
+}
+async function saveRefNow({ url, note = '', tags = [], image = null, extra = null, auto = false }) {
   if (url && /^\s*(javascript|data|vbscript|file|blob):/i.test(url)) throw new Error('That isn’t a web link') // only web links are saved
   const pending = image
   const now = new Date().toISOString()
@@ -7660,24 +7757,35 @@ $('#quick').addEventListener('submit', async e => {
   if (many.length > 1) { toggleQuick(null, false); saveLinks(many); return }
   const found = (url.match(/https?:\/\/\S+/) || [])[0]
   if (!found) { if (!url && note) { toggleQuick(null, false); openAdd({ note }) } else { toast(url ? 'That doesn’t look like a link' : 'Paste a link first'); $('#quick-url').focus() } return }
-  const btn = $('#quick-save')
-  btn.disabled = true; btn.textContent = 'Saving…'
+  // the box closes now and the note at the bottom carries the save ("Saving…" → "Saved"): nothing to wait on
+  const qp = S.quickPrev && S.quickPrev.link === found ? S.quickPrev : null // its picture and title were already fetched while you typed
+  const tagsNow = S.quickTag ? [S.quickTag] : [], into = !$('#quick-proj').hidden && $('#quick-proj').value
+  toggleQuick(null, false)
+  toastBusy('Saving…')
   try {
-    const qp = S.quickPrev && S.quickPrev.link === found ? S.quickPrev : null // its picture and title were already fetched while you typed
-    const done = await saveRef({ url: found, note, tags: S.quickTag ? [S.quickTag] : [], image: qp && qp.blob, extra: qp ? { ...(qp.title ? { title: qp.title.slice(0, 300) } : {}), ...(qp.author ? { author: qp.author.slice(0, 200) } : {}), ...(qp.caption ? { caption: qp.caption.slice(0, 2000) } : {}) } : null })
-    const into = !$('#quick-proj').hidden && $('#quick-proj').value
+    const done = await saveRef({ url: found, note, tags: tagsNow, image: qp && qp.blob, extra: qp ? { ...(qp.title ? { title: qp.title.slice(0, 300) } : {}), ...(qp.author ? { author: qp.author.slice(0, 200) } : {}), ...(qp.caption ? { caption: qp.caption.slice(0, 2000) } : {}) } : null })
     lsSet('dailies:quickproj', into || '')
     if (into && done.id) { addToProject(into, [done.id]); if (projectsOn()) renderProjects() }
-    toggleQuick(null, false)
+    flashCard(done.id)
     // a phone has no extension to fetch the picture: say so, and let the picture come from Photos right now
-    if (!done.dup && isTouch() && S.assets && !webPrev()) toast('Saved. Its picture arrives when Dailies is open on your computer.', { label: 'Add picture', run: () => pickPictureFor(done.id) })
-    else toast(done.dup ? 'Already in your library. Note added.' : savedWhere(done), { label: 'View', run: () => openDetail(done.id) })
+    if (!done.dup && isTouch() && S.assets && !webPrev()) toastDone('Saved. Its picture arrives when Dailies is open on your computer.', { label: 'Add picture', run: () => pickPictureFor(done.id) })
+    else toastDone(done.dup ? 'Already in your library. Note added.' : savedWhere(done), { label: 'View', run: () => openDetail(done.id) })
   } catch (err) {
-    toast('Couldn’t save: ' + (err.message || err.code))
-  } finally {
-    btn.disabled = false; btn.textContent = 'Save'
+    toastDone(saveFailed(err), { label: 'Try again', ms: 8000, run: () => { toggleQuick($('#add-btn').offsetParent ? $('#add-btn') : $('#fab'), true); $('#quick-url').value = found; $('#quick-note').value = note; S.quickTag = tagsNow[0] || null; if (into && !$('#quick-proj').hidden) $('#quick-proj').value = into; updateQuickPreview() } })
   }
 })
+// the card you just saved, once it's on the wall: a soft ring that fades, so the eye finds it (only if it's on screen)
+// (new saves join the wall low down so nothing above shifts: the ring waits until you scroll to the card, for up to a minute)
+function flashCard(id, tries = 0) {
+  if (!id) return
+  const el = document.querySelector(`#grid .card[data-id="${CSS.escape(id)}"]`)
+  if (!el) { if (tries < 15) setTimeout(() => flashCard(id, tries + 1), 200); return }
+  const ring = () => { el.classList.remove('justsaved'); void el.offsetWidth; el.classList.add('justsaved'); setTimeout(() => el.classList.remove('justsaved'), 1800) }
+  const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); clearTimeout(t); ring() } }, { threshold: .4 })
+  const t = setTimeout(() => io.disconnect(), 60000)
+  io.observe(el)
+}
+const saveFailed = err => !navigator.onLine || /failed to fetch|networkerror|load failed/i.test(String(err && err.message)) ? 'You’re offline. Nothing was saved.' : 'Couldn’t save: ' + ((err && (err.message || err.code)) || 'something went wrong')
 document.addEventListener('mousedown', e => { if (!$('#quick').hidden && !e.target.closest('#quick, #add-btn, #fab')) toggleQuick(null, false) })
 document.addEventListener('paste', e => {
   if (stack.length || !S.canWrite || notesOn() || e.target.closest('input, textarea, [contenteditable]:not([contenteditable="false"])')) return
@@ -9703,9 +9811,12 @@ $('#wv-scopes').addEventListener('click', e => { const b = e.target.closest('[da
 $('#wv-back').onclick = closeWeb
 $('#wv-more').onclick = () => runWeb(true)
 $('#web-btn').addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); startWebSearch(webOn() ? W.scope : WEB_SCOPES[0][0], $('#q').value) })
-$('#wv-grid').addEventListener('click', async e => {
+$('#wv-grid').addEventListener('click', e => {
   const b = e.target.closest('[data-wsave]'); if (!b) return
-  const card = b.closest('.wr'), r = W.results.find(x => x.id === card.dataset.wid)
+  const card = b.closest('.wr')
+  saveWebResult(W.results.find(x => x.id === card.dataset.wid), card, b)
+})
+async function saveWebResult(r, card, b) {
   if (!r || card.classList.contains('saved') || b.disabled) return
   b.disabled = true
   try {
@@ -9718,17 +9829,99 @@ $('#wv-grid').addEventListener('click', async e => {
     toast(done.dup ? 'Already in your library' : 'Saved', { label: 'View', run: () => openDetail(done.id) })
   } catch (err) { toast('Couldn’t save: ' + (err.message || err.code)) }
   finally { b.disabled = false }
-})
+}
 // under a thin library result: offer the same words elsewhere
+// With the Chrome extension (a computer): when your library has little or nothing for the words, Dailies looks outside by itself
+// and shows the top results from each place right under yours, ready to save. A few at a time, only once you've stopped typing,
+// and each search is remembered for the visit, so going back and forth costs nothing.
+const SUGGEST_FROM = [['pinterest', 'Pinterest'], ['youtube', 'YouTube']] // more places join here as the extension learns them
+const SUG = { q: '', timer: 0, cache: new Map() } // cache: 'scope|words' → { pending } or { results, failed }
+const sugKey = (k, q) => k + '|' + q.toLowerCase()
+const sugOn = () => searchReady() && !mqPhone.matches
+const sugFree = v => { for (const r of (v && v.results) || []) URL.revokeObjectURL(r.src) }
+const sugOnlyWords = () => S.source === 'all' && !S.board && !S.via && !S.tag && !S.kind && !S.type && !S.fmt && !S.motion && !S.creator && !S.color && !S.newOnly && !S.unsorted
+function sugGet(key) { const v = SUG.cache.get(key); if (v) { SUG.cache.delete(key); SUG.cache.set(key, v) } return v } // (looking at a search keeps it fresh)
+function sugRemember(key, val) {
+  sugFree(SUG.cache.get(key))
+  SUG.cache.delete(key); SUG.cache.set(key, val)
+  const keep = new Set(SUGGEST_FROM.map(([k]) => sugKey(k, SUG.q))) // the words on screen are never let go
+  for (const old of SUG.cache.keys()) {
+    if (SUG.cache.size <= 24) break
+    if (keep.has(old) || SUG.cache.get(old).pending) continue
+    sugFree(SUG.cache.get(old)); SUG.cache.delete(old) // the oldest searches let go of their pictures
+  }
+}
+function sugFetch(q) {
+  for (const [k] of SUGGEST_FROM) {
+    const key = sugKey(k, q)
+    if (SUG.cache.has(key)) continue // already found, or on its way
+    SUG.cache.set(key, { pending: true })
+    webCall(k, q, k === 'pinterest' ? null : 0).then(r => {
+      const results = r ? (r.results || []).slice(0, 10).map(x => { const blob = new Blob([b64bytes(x.thumb)], { type: 'image/jpeg' }), y = { ...x, blob, src: URL.createObjectURL(blob) }; delete y.thumb; return y }) : []
+      sugRemember(key, { results, failed: !r })
+      if (SUG.q.toLowerCase() === q.toLowerCase()) sugSection(k, SUG.q) // only that place's row changes: the other keeps its scroll and focus (SUG.q: the words as typed now, capitals and all)
+    })
+  }
+}
+const sugSaved = r => S.refs.some(x => x.key === webKey(r) || (x.url && x.url === r.url))
+function sugHead(q) {
+  const h = $('#webhint'), el = h.querySelector('.wh-head')
+  if (!el) return
+  const short = esc(q.length > 40 ? q.slice(0, 38) + '…' : q)
+  el.innerHTML = S.filtered.length ? `More for <b>“${short}”</b> from elsewhere` : `Not in your library yet. Here’s <b>“${short}”</b> from elsewhere`
+}
+function sugSection(k, q) {
+  const h = $('#webhint'), sec = h.querySelector(`.wh-src[data-src="${k}"]`)
+  if (h.hidden || !sec || h.dataset.q !== q) return
+  const name = SUGGEST_FROM.find(x => x[0] === k)[1], c = SUG.cache.get(sugKey(k, q))
+  const tile = r => `<div class="wr wh-t${sugSaved(r) ? ' saved' : ''}" data-wid="${esc(r.id)}" data-wscope="${k}"><img alt="" src="${r.src}">${sugSaved(r) ? '<span class="wbadge">In library</span>' : ''}<a class="wopen" href="${esc(r.url)}" target="_blank" rel="noopener noreferrer" aria-label="Open the original" title="Open the original"><svg viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></svg></a>${S.canWrite ? `<button type="button" class="wadd" data-wsave aria-label="Save to your library" title="Save to your library"><svg viewBox="0 0 24 24"><path d="${sugSaved(r) ? 'm5 12.5 4.5 4.5L19 7.5' : 'M12 5v14M5 12h14'}"/></svg></button>` : ''}<div class="wt"><b>${esc(r.title)}</b><span>${esc(r.sub || '')}</span></div></div>`
+  const shape = k === 'youtube' ? ' wide' : '' // (videos are 16:9: a wide tile crops away their black bars)
+  const body = !c || c.pending ? `<div class="wh-wait${shape}">${Array.from({ length: 6 }, () => '<i></i>').join('')}</div>`
+    : c.failed ? `<p class="wh-note">Couldn’t reach ${name}. <a href="${esc(WEB_TAB_URL[k](q))}" target="_blank" rel="noopener noreferrer">Open it in a tab</a></p>`
+    : !c.results.length ? `<p class="wh-note">Nothing on ${name} for these words.</p>`
+    : `<div class="wh-row${shape}">${c.results.map(tile).join('')}</div>`
+  sec.innerHTML = `<div class="wh-h">${tabGlyph(k)}<b>${name}</b>${c && c.results && c.results.length ? `<button type="button" class="linkbtn" data-hint="${k}">See more on ${name}</button>` : ''}</div>${body}`
+  if (c && c.results && c.results.length) sec.querySelector('.wh-row').classList.add('fresh')
+}
+function renderSuggest(q) { // the frame once per words; each place fills its own row as it answers
+  const h = $('#webhint')
+  if (h.hidden || h.dataset.q !== q) return
+  h.classList.add('rich')
+  h.innerHTML = '<div class="wh-head"></div>' + SUGGEST_FROM.map(([k]) => `<section class="wh-src" data-src="${k}"></section>`).join('')
+  sugHead(q)
+  for (const [k] of SUGGEST_FROM) { sugGet(sugKey(k, q)); sugSection(k, q) }
+}
 function syncWebHint() {
   const h = $('#webhint'), q = (S.q || '').trim()
   const show = q.length > 1 && S.filtered.length < 4 && !S.smart && !S.similar && !webOn() && !document.body.classList.contains('sites-mode') && !document.body.classList.contains('projects-mode')
-  if (!show) { h.hidden = true; h.dataset.q = ''; return }
-  if (h.dataset.q === q && !h.hidden) return
+  if (!show) { h.hidden = true; h.dataset.q = ''; SUG.q = ''; clearTimeout(SUG.timer); return }
+  if (sugOn() && q.length >= 3) { // look outside, once the words have settled
+    // only words, no other filter, nothing found: the suggestions say it all, so "No matches" steps aside
+    if (!S.filtered.length && sugOnlyWords()) $('#empty').hidden = true
+    if (h.dataset.q === q && !h.hidden && h.classList.contains('rich')) { sugHead(q); return } // (a save since: the heading follows the count)
+    h.dataset.q = q; h.hidden = false; SUG.q = q
+    renderSuggest(q)
+    clearTimeout(SUG.timer)
+    SUG.timer = setTimeout(() => { if (SUG.q === q) sugFetch(q) }, 900) // (a slow typist pauses between letters: wait for a real stop)
+    return
+  }
+  if (h.dataset.q === q && !h.hidden && !h.classList.contains('rich')) return
+  h.classList.remove('rich')
   h.dataset.q = q; h.hidden = false
   h.innerHTML = `<span>${S.filtered.length ? 'Want more?' : 'Not here?'} Search <b>“${esc(q.length > 40 ? q.slice(0, 38) + '…' : q)}”</b> on</span>` + WEB_SCOPES.map(([k, name, ic]) => `<button type="button" class="tab icontab" data-hint="${k}">${ic === 'web' ? '<svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle fill="none" cx="12" cy="12" r="9"/><path fill="none" d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>' : tabGlyph(ic)}<span class="nm" style="display:inline">${name}</span></button>`).join('')
 }
-$('#webhint').addEventListener('click', e => { const b = e.target.closest('[data-hint]'); if (b) startWebSearch(b.dataset.hint, S.q) })
+$('#webhint').addEventListener('click', e => {
+  const sv = e.target.closest('[data-wsave]')
+  if (sv) {
+    const card = sv.closest('.wr'), c = SUG.cache.get(sugKey(card.dataset.wscope, SUG.q)), h = $('#webhint'), top = h.getBoundingClientRect().top, y0 = scrollY
+    // the saved one may now match the words and appear on the wall above, pushing this box down: keep it under the pointer
+    // (unless you scrolled yourself meanwhile: then the page stays where you put it)
+    const hold = () => { if (Math.abs(scrollY - y0) > 2) return; const d = h.getBoundingClientRect().top - top; if (Math.abs(d) > 2 && !h.hidden) scrollBy({ top: d, behavior: 'instant' }) }
+    Promise.resolve(saveWebResult(c && c.results && c.results.find(x => x.id === card.dataset.wid), card, sv)).then(() => { requestAnimationFrame(hold); setTimeout(hold, 350) })
+    return
+  }
+  const b = e.target.closest('[data-hint]'); if (b) startWebSearch(b.dataset.hint, S.q)
+})
 // ---- the Websites page: every website you saved, with its preview
 const sitesOn = () => document.body.classList.contains('sites-mode')
 // ---- Websites: categories
