@@ -1711,6 +1711,13 @@ body.selecting .src { display: none; }
 .empty-go { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 14px; }
 .empty-go .n { margin-left: 4px; opacity: .6; }
 .drop.phonepick { min-height: 48px; border-style: solid; border-color: var(--line-2); color: var(--text); font-weight: 500; }
+/* Saved for: why you kept it (1 Dec); Dailies' guess is dashed until you tap it */
+.dfor { display: flex; flex-wrap: wrap; gap: 6px; }
+.dfor-c { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--line-2); background: none; color: var(--muted); font: 500 12.5px var(--ui); cursor: pointer; transition: background-color .15s ease, color .15s ease, border-color .15s ease; }
+button.dfor-c:hover { color: var(--text); border-color: var(--line-3, var(--muted)); }
+.dfor-c[aria-pressed="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
+.dfor-c.sug { border-style: dashed; color: var(--text); }
+.dfor-c.sug i { font-style: normal; font-size: 10px; color: var(--accent); }
 /* quick save: a link box under Save (or above the + button on phones); Enter saves straight away */
 .quick { position: fixed; z-index: 72; width: min(440px, calc(100vw - 24px)); padding: 12px; border-radius: 14px; background: var(--raised); border: 1px solid var(--line-2); box-shadow: var(--shadow); display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; } /* the column follows the panel's width, so Paste and Save stay inside it on phones */
 .quick .qrow { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 4px 0 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line-2); }
@@ -2571,6 +2578,24 @@ body:has(#cst:not([hidden])) .toast { bottom: calc(86px + env(safe-area-inset-bo
 .cst-strip-row b::after { content: ''; position: absolute; left: 4.5px; top: 3px; border-left: 4.5px solid #fff; border-top: 3px solid transparent; border-bottom: 3px solid transparent; }
 .cst-strip-row em { align-self: center; padding: 0 8px; font-style: normal; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .cst-strip .cst-ghost { background: var(--raised); }
+/* what it is, and Group by (1 Dec) */
+.cst-chips { max-width: calc(100% - 36px); }
+.cst-chips > i, .cst-chips > button, .cst-hues { flex: none; }
+.cst-fmts { display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; border-radius: 999px; }
+.cst-fmts::-webkit-scrollbar { display: none; }
+.cst-fmts button { flex: none; white-space: nowrap; }
+.cst-fmts em { font-style: normal; margin-left: 5px; opacity: .55; }
+.cst-by { display: flex; align-items: center; gap: 2px; height: 38px; padding: 3px; border-radius: 10px; flex: none;
+  background: color-mix(in srgb, var(--raised) 72%, transparent); border: 1px solid var(--line-2); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.cst-by span { padding: 0 8px 0 7px; font: 500 12px var(--ui); color: var(--muted); white-space: nowrap; }
+.cst-by button { height: 30px; padding: 0 10px; border: 0; border-radius: 7px; background: none; color: var(--muted); font: 500 12.5px var(--ui); cursor: pointer; transition: background-color .15s ease, color .15s ease; }
+.cst-by button:hover { color: var(--text); }
+.cst-by button[aria-pressed="true"] { background: var(--surface-3); color: var(--text); }
+@media (max-width: 1180px) { .cst-by span { font-size: 0; padding: 0 6px; } .cst-by span::after { content: 'By'; font-size: 12px; } }
+@media (max-width: 1020px) { .cst-q { width: min(220px, 26vw); } .cst-fitbtn span { display: none; } }
+.cst-fmts.more-r { mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+.cst-fmts.more-l { mask-image: linear-gradient(90deg, transparent, #000 28px); }
+.cst-fmts.more-l.more-r { mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
 /* ---- category card: tinted with its pictures' colour */
 .taghead { background: radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--tint, transparent) 30%, transparent), transparent 62%), linear-gradient(135deg, var(--surface-2), var(--surface) 70%); border-color: color-mix(in srgb, var(--tint, var(--line)) 26%, var(--line)); transition: background .4s ease; }
 .taghead .th-kicker { color: color-mix(in srgb, var(--tint, var(--muted)) 55%, var(--muted)); }
@@ -3178,6 +3203,10 @@ body.pj-listmode #cv-vp, body.pj-listmode .cv-bar, body.pj-listmode .cv-top, bod
         <div class="dsec-h"><button type="button" class="dsec-t" aria-expanded="true">Tags<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
         <div class="dsec-b"><div class="dsec-in"><div class="tagbox" id="d-tags"><input id="d-tag" placeholder="Add a tag" autocomplete="off"></div><div class="sugg" id="d-sugg" hidden></div><div class="qtags" id="d-qtags" hidden></div></div></div>
       </section>
+      <section class="dsec fixed" data-sec="for" id="d-for-wrap">
+        <div class="dsec-h"><button type="button" class="dsec-t" aria-expanded="true">Saved for<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="dsec-x" id="d-fmt-is"></span></div>
+        <div class="dsec-b"><div class="dsec-in"><div class="dfor" id="d-for"></div></div></div>
+      </section>
       <section class="dsec fixed" data-sec="proj" id="d-proj-wrap">
         <div class="dsec-h"><button type="button" class="dsec-t" aria-expanded="true">Projects<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
         <div class="dsec-b"><div class="dsec-in"><div class="dproj" id="d-proj"></div></div></div>
@@ -3555,13 +3584,14 @@ body.pj-listmode #cv-vp, body.pj-listmode .cv-bar, body.pj-listmode .cv-top, bod
   <canvas id="cst-cv" aria-label="Your references as a map of threads. Drag to move, scroll to zoom, click one to follow its threads."></canvas>
   <div class="cst-top">
     <div class="cst-title"><b>Constellation</b><span id="cst-n"></span></div>
+    <div class="cst-by" id="cst-by" role="group" aria-label="Group the map by"><span>Group by</span><button type="button" data-by="look" aria-pressed="true" title="Clusters of things that look or read alike">Look</button><button type="button" data-by="type" aria-pressed="false" title="Shorts, thumbnails, posters, UI…">Type</button><button type="button" data-by="purpose" aria-pressed="false" title="What you saved them for">Purpose</button><button type="button" data-by="source" aria-pressed="false" title="YouTube, Instagram, Pinterest…">Source</button><button type="button" data-by="colour" aria-pressed="false" title="Their main colour">Colour</button></div>
     <label class="cst-q"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="cst-q" type="search" placeholder="Find on the map…" autocomplete="off" aria-label="Find on the map"></label>
     <button type="button" class="cst-btn cst-fitbtn" id="cst-fit" aria-label="Show everything" title="Show everything"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Show all</span></button>
     <button type="button" class="cst-btn" data-close aria-label="Close" title="Close"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
   </div>
   <div class="cst-tip" id="cst-tip" hidden></div>
   <div class="cst-focus" id="cst-focus" hidden></div>
-  <div class="cst-chips" id="cst-chips" role="toolbar" aria-label="Show only"><button type="button" data-kind="" aria-pressed="true">All</button><button type="button" data-kind="video" aria-pressed="false">Videos</button><button type="button" data-kind="image" aria-pressed="false">Images</button><button type="button" data-kind="note" aria-pressed="false">Notes</button><i aria-hidden="true"></i><button type="button" data-shape="9:16" aria-pressed="false">9:16</button><button type="button" data-shape="16:9" aria-pressed="false">16:9</button><button type="button" data-shape="4:5" aria-pressed="false">4:5</button><button type="button" data-shape="1:1" aria-pressed="false">1:1</button><i aria-hidden="true"></i><span class="cst-hues" id="cst-hues" aria-label="Main colour"></span></div>
+  <div class="cst-chips" id="cst-chips" role="toolbar" aria-label="Show only"><span class="cst-fmts" id="cst-fmts"></span><i aria-hidden="true"></i><button type="button" data-shape="9:16" aria-pressed="false">9:16</button><button type="button" data-shape="16:9" aria-pressed="false">16:9</button><button type="button" data-shape="4:5" aria-pressed="false">4:5</button><button type="button" data-shape="1:1" aria-pressed="false">1:1</button><i aria-hidden="true"></i><span class="cst-hues" id="cst-hues" aria-label="Main colour"></span></div>
   <div class="cst-strip" id="cst-strip" hidden aria-label="What matches"></div>
   <div class="cst-empty" id="cst-empty" hidden></div>
   <div class="cst-tray" id="cst-tray" hidden aria-label="Picked references"></div>
@@ -4910,7 +4940,7 @@ function typeOf(r) {
 const TYPE_ORDER = ['Image', 'Video', 'GIF', 'Carousel', 'Website', 'Font', 'Template', 'Link', 'Note']
 const TYPE_PLURAL = { Image: 'Images', Video: 'Videos', GIF: 'GIFs', Carousel: 'Carousels', Website: 'Websites', Font: 'Fonts', Template: 'Templates', Link: 'Links', Note: 'Notes' }
 const tdot = t => `<i class="tdot" style="background:${TYPE_DOT[t]}"></i>`
-const typePill = r => { const t = typeOf(r); return `<span class="vlabel"><i style="background:${TYPE_DOT[t]}"></i>${t}${hasMore(r) ? ' · ' + (1 + r.more.length) : ''}</span>` }
+let typePill = r => { const t = typeOf(r); return `<span class="vlabel"><i style="background:${TYPE_DOT[t]}"></i>${t}${hasMore(r) ? ' · ' + (1 + r.more.length) : ''}</span>` }
 // a video by what the site says, or by what Dailies has: anything that plays on hover (a kept video, or preview frames) is
 // a video, even when the site called it a picture (Rohit, 28 Oct: "if hover preview is available that means it's a video")
 const isVideo = r => ['reel', 'video', 'short'].includes(r.kind) || r.media === 'video' || !!r.video || !!(r.scrub && r.scrub.id)
@@ -13352,6 +13382,7 @@ function cstDraw() {
       g.fillStyle = 'rgba(10,10,9,.62)'; g.beginPath(); g.arc(cx, cy, rr, 0, Math.PI * 2); g.fill()
       g.fillStyle = '#fff'; g.beginPath(); g.moveTo(cx - rr * .3, cy - rr * .45); g.lineTo(cx + rr * .5, cy); g.lineTo(cx - rr * .3, cy + rr * .45); g.closePath(); g.fill()
     }
+    cstTag(n, w, h) // what it is (Short, Thumbnail, Poster…), on cards big enough to read it (53-what-it-is.js)
     if (CST.pins && CST.pins.length && CST.pins.includes(n.id) && w >= 6) { // picked: a small warm dot in its corner
       const pr = Math.min(7, Math.max(3, w * .07)); g.globalAlpha = 1
       g.fillStyle = '#ffb45e'; g.beginPath(); g.arc(n.px - w / 2 + pr + 2, n.py - h / 2 + pr + 2, pr, 0, Math.PI * 2); g.fill()
@@ -13527,7 +13558,7 @@ function cstPick(x, y, pad = 0) { // pad: a finger gets a few pixels of slack ar
 function cstTip(n, x, y) {
   const tip = $('#cst-tip')
   if (!n) { tip.hidden = true; return }
-  tip.innerHTML = `<b>${esc(shortTitle(n.r))}</b><span>${esc(n.r.kind === 'note' ? 'Note' : info(n.r.source).label)} · ${esc(ago(n.r.savedAt))}</span>`
+  tip.innerHTML = `<b>${esc(shortTitle(n.r))}</b><span>${esc([n.r.kind === 'note' ? 'Note' : fmtLabel(fmtOf(n.r)), n.r.kind === 'note' ? '' : info(n.r.source).label, ago(n.r.savedAt)].filter(Boolean).join(' · '))}</span>`
   tip.hidden = false
   const r = tip.getBoundingClientRect()
   tip.style.left = Math.min(CST.W - r.width - 12, x + 16) + 'px'
@@ -13618,7 +13649,7 @@ function cstSearch() {
   CST.match = new Set(ids); CST.hadMatch = true; CST.dirty = true
   n.textContent = ids.length ? `${ids.length} shown` : 'Nothing matches'
   if (CST.focus) cstUnfocus()
-  cstEmpty(!ids.length, q || [CST.kind && { video: 'Videos', image: 'Images', note: 'Notes' }[CST.kind], CST.shape, CST.hue && cstHueName(CST.hue)].filter(Boolean).join(' · '))
+  cstEmpty(!ids.length, q || [CST.shape, CST.hue && cstHueName(CST.hue)].filter(Boolean).join(' · '))
   if (!ids.length) { cstShowAll(); return } // (nothing to go to: the whole map, with a word on what to try, instead of a dark corner)
   cstGoToMatch()
 }
@@ -16121,5 +16152,270 @@ $('#cst-strip').addEventListener('wheel', e => {
   e.stopPropagation(); e.preventDefault()
   row.scrollLeft += Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX
 }, { passive: false })
+// ======== What it is, and what you saved it for (1 Dec) ========
+// Rohit, 1 Dec: "there are a lot of assets in terms of image, video… maybe we show that that's video, or it's a short, thumbnail…
+// save for whatever purpose… add some intelligence into it." Four pieces, all here:
+// 1. Every reference gets a "what it is" label (Short, Thumbnail, Poster, UI / Web, Type, Film still…), worked out from what Dailies
+//    already knows: its shape, where it came from, Claude's format, and what Dailies' own eye sees and reads in it. No new download.
+//    It shows on the card's pill, in the big view and on the map, and the map's chips filter by it. Search finds it too ("thumbnail").
+// 2. The map can be grouped by Look (as before), Type, Purpose, Source or Colour.
+// 3. "Saved for": one tap in the big view says why you kept it (Thumbnail, Edit & pacing, Colour & grade…). Dailies offers its guess
+//    as a dashed chip; a tap keeps it. Nothing is ever set for you.
+// 4. Cards on the map carry their label, so a Short reads as a Short from across the room (their shape already follows the picture).
+
+// key: [label, plural, dot colour]
+const REF_FMT = {
+  short: ['Short', 'Shorts', '#ff5a4e'], video: ['Video', 'Videos', '#ff5a4e'], motion: ['Motion', 'Motion', '#ff8a3d'], gif: ['GIF', 'GIFs', '#ff6ad5'],
+  thumb: ['Thumbnail', 'Thumbnails', '#ffd23d'], poster: ['Poster', 'Posters', '#f5a524'], carousel: ['Carousel', 'Carousels', '#ffa53d'],
+  ui: ['UI / Web', 'UI / Web', '#3ecf8e'], type: ['Type', 'Type', '#b07cff'], illus: ['Illustration', 'Illustrations', '#e88fb4'], threed: ['3D', '3D', '#62d9c6'],
+  still: ['Film still', 'Film stills', '#93a8ff'], image: ['Image', 'Images', '#5b8cff'], note: ['Note', 'Notes', '#9a9a9a'], link: ['Link', 'Links', '#9a9a9a'],
+}
+const REF_FMT_KEYS = Object.keys(REF_FMT)
+const fmtLabel = k => (REF_FMT[k] || REF_FMT.link)[0]
+const fmtPlural = k => (REF_FMT[k] || REF_FMT.link)[1]
+const FMT_MOTION_F = ['motion graphics', 'kinetic typography', 'title sequence', 'vfx']
+const FMT_MOTION_W = ['kinetic typography', 'transition', 'explainer', 'animated character', 'text effect', '3d text']
+const FMT_UI_W = ['user interface', 'website', 'mobile app screen', 'dashboard', 'wireframe']
+const FMT_TYPE_W = ['typography', '3d text', 'text effect', 'chrome text', 'kinetic typography']
+const FMT_ILLUS_W = ['illustration', 'vector art', 'drawing', 'cartoon', 'anime', 'watercolor', 'pixel art', 'comic', 'doodles', 'hand drawn', 'sketch']
+const FMT_3D_W = ['3d render', 'clay render', '3d character', 'isometric']
+const FMT_FACE_W = ['close-up face', 'one person', 'person talking', 'two people', 'portrait']
+const fmtMemo = new WeakMap()
+function fmtOf(r) {
+  if (!r) return 'link'
+  const words = brainSwitch() ? brainWordsOf(r.id) : [], text = brainTextOf(r.id)
+  const sig = words.join(',') + '|' + text.length + '|' + (r.ai && r.ai.f || '')
+  const m = fmtMemo.get(r)
+  if (m && m[0] === sig) return m[1]
+  const k = fmtWork(r, new Set(words), text)
+  fmtMemo.set(r, [sig, k])
+  return k
+}
+function fmtWork(r, W, text) {
+  const has = list => list.some(w => W.has(w)), f = (r.ai && r.ai.f) || '', rr = ratio(r)
+  if (r.kind === 'note') return 'note'
+  if (r.media === 'gif' || r.gif) return 'gif'
+  if (isVideo(r)) {
+    // vertical: a Short / Reel, whatever it shows. When its real shape is known that decides (a wide Instagram reel is a Video, Tester 1 Dec)
+    const known = vidRatio(r) || (+r.imageW > 0 && +r.imageH > 0)
+    if (known ? rr >= 1.3 : (r.kind === 'reel' || r.kind === 'short' || r.source === 'tiktok')) return 'short'
+    if (FMT_MOTION_F.includes(f) || has(FMT_MOTION_W)) return 'motion'
+    return 'video'
+  }
+  if (hasMore(r) || f === 'carousel') return 'carousel'
+  // Claude's own read of the format wins over the words Dailies' eye picked
+  if (f === 'ui / web') return 'ui'
+  if (f === 'typeface' || f === 'kinetic typography' || FONT_HOSTS.test(r.domain || '')) return 'type'
+  if (f === 'poster') return 'poster'
+  if (f === 'illustration') return 'illus'
+  if (f === 'footage' || f === 'photography') return isStill(r) || f === 'footage' ? 'still' : 'image'
+  const said = [r.title, r.caption && String(r.caption).slice(0, 300), (r.tags || []).join(' '), r.ai && r.ai.t, r.ai && r.ai.d].filter(Boolean).join(' ').toLowerCase()
+  if (W.has('carousel post') || /\bcarou?s+[ae]ls?\b|\bswipe\b/.test(said)) return 'carousel'
+  if (/\b(typefaces?|fonts?|typography|lettering|type specimen)\b/.test(said)) return 'type'
+  if (/\b(posters?|key ?art|one[- ]sheet)\b/.test(said)) return 'poster'
+  if (/\bthumbnails?\b/.test(said)) return 'thumb'
+  if (/\b(ui|ux|website|web ?design|landing page|dashboard|app design|interface)\b/.test(said)) return 'ui'
+  if (has(FMT_UI_W)) return 'ui'
+  if (has(FMT_TYPE_W) && !has(FMT_FACE_W)) return 'type'
+  if (W.has('movie poster') || W.has('poster')) return 'poster'
+  const wide = rr >= .5 && rr < .68, still = isStill(r)
+  // a thumbnail: a wide still with a few words on it and a face or a title look (a film still with subtitles is a film still)
+  if (wide && !still && (/ytimg\.com|youtube\.com\/vi/.test(String(r.image || '')) || (text && text.length < 120 && has(FMT_FACE_W) && (W.has('title card') || W.has('text effect') || W.has('3d text'))))) return 'thumb'
+  if (still) return 'still'
+  if (has(FMT_ILLUS_W)) return 'illus'
+  if (has(FMT_3D_W)) return 'threed'
+  if (rr >= 1.15 && text && text.length >= 40) return 'poster' // (a tall picture with plenty of words on it)
+  if (r.image || r.thumb) return 'image'
+  return 'link'
+}
+
+// the pill on every picture says the finer thing when Dailies knows it: "Short" instead of "Video", "Thumbnail" instead of "Image".
+// (The Library's own type filter still goes by the broad kinds, so nothing moves there.)
+const FMT_REFINES = new Set(['short', 'motion', 'thumb', 'poster', 'ui', 'type', 'illus', 'threed', 'still'])
+const typePillBase = typePill
+typePill = r => {
+  const t = typeOf(r), k = fmtOf(r)
+  if ((t !== 'Video' && t !== 'Image') || !FMT_REFINES.has(k)) return typePillBase(r)
+  return `<span class="vlabel"><i style="background:${REF_FMT[k][2]}"></i>${esc(fmtLabel(k))}${hasMore(r) ? ' · ' + (1 + r.more.length) : ''}</span>`
+}
+
+// ---- Saved for: why you kept it
+const SAVED_FOR = [['thumb', 'Thumbnail'], ['short', 'Short / Reel'], ['edit', 'Edit & pacing'], ['transition', 'Transition'], ['motion', 'Motion'], ['type', 'Type'],
+  ['colour', 'Colour & grade'], ['shot', 'Shot & framing'], ['layout', 'Layout'], ['ui', 'UI / Web'], ['mood', 'Mood'], ['sound', 'Sound']]
+const SAVED_FOR_MAP = new Map(SAVED_FOR)
+const forOf = r => Array.isArray(r && r.for) ? r.for.filter(k => SAVED_FOR_MAP.has(k)) : []
+// Dailies' guess, from what it is (shown dashed; only a tap makes it yours)
+function forGuess(r) {
+  const k = fmtOf(r)
+  return ({ short: ['short'], video: r.source === 'youtube' ? ['edit', 'thumb'] : ['edit'], motion: ['motion'], gif: ['motion'], thumb: ['thumb'], poster: ['layout', 'type'],
+    carousel: ['layout'], ui: ['ui'], type: ['type'], illus: ['mood'], threed: ['mood'], still: ['shot', 'colour'] })[k] || []
+}
+function fillFor(r) {
+  const wrap = $('#d-for-wrap'), box = $('#d-for'); if (!wrap || !box) return
+  const mine = forOf(r), guess = mine.length ? [] : forGuess(r), k = fmtOf(r)
+  $('#d-fmt-is').textContent = k === 'link' || k === 'note' ? '' : `Looks like ${/^[aeiou]/i.test(fmtLabel(k)) ? 'an' : 'a'} ${fmtLabel(k).toLowerCase().replace('ui / web', 'UI / web').replace('3d', '3D').replace('gif', 'GIF')}`
+  if (!S.canWrite) { wrap.hidden = !mine.length; box.innerHTML = mine.map(f => `<span class="dfor-c" aria-pressed="true">${esc(SAVED_FOR_MAP.get(f))}</span>`).join(''); return }
+  wrap.hidden = r.kind === 'note' && !mine.length
+  box.innerHTML = SAVED_FOR.map(([f, label]) => {
+    const on = mine.includes(f), sug = guess.includes(f)
+    return `<button type="button" class="dfor-c${sug ? ' sug' : ''}" data-for="${f}" aria-pressed="${on}"${sug ? ' title="Dailies’ guess. Tap to keep it."' : ''}>${sug ? '<i aria-hidden="true">✦</i>' : ''}${esc(label)}</button>`
+  }).join('')
+}
+$('#d-for').addEventListener('click', e => {
+  const b = e.target.closest('[data-for]'), r = byId(S.detail)
+  if (!b || !r || !S.canWrite) return
+  const f = b.dataset.for, cur = forOf(r), next = cur.includes(f) ? cur.filter(x => x !== f) : [...cur, f]
+  r.for = next // (shows at once; the saved copy follows)
+  fillFor(r)
+  const id = r.id
+  patch(id, { for: next }).catch(err => { const x = byId(id); if (x) { const now = forOf(x); x.for = cur.includes(f) ? [...new Set([...now, f])] : now.filter(v => v !== f); if (S.detail === id) fillFor(x) } toast('Couldn’t save that: ' + err.message) })
+  if (CST.on) cstRegroupSoon()
+})
+const fillDetailBase53 = fillDetail
+fillDetail = function (r) { const out = fillDetailBase53(r); if (r) fillFor(r); return out }
+// search finds both: "thumbnail", "short", "poster", "colour & grade"
+const hayOfBase53 = hayOf
+hayOf = function (r) { return hayOfBase53(r) + ' ' + [fmtLabel(fmtOf(r)), ...forOf(r).map(f => SAVED_FOR_MAP.get(f))].join(' ').toLowerCase() }
+
+// ---- the map: chips by what it is (only the kinds you have, with how many), replacing All / Videos / Images / Notes
+for (const k of Object.keys(CST_KIND)) delete CST_KIND[k]
+for (const k of REF_FMT_KEYS) CST_KIND[k] = r => fmtOf(r) === k
+function cstFmtChips() {
+  const el = $('#cst-fmts'); if (!el) return
+  const count = new Map()
+  for (const r of cstRefs()) { const k = fmtOf(r); count.set(k, (count.get(k) || 0) + 1) }
+  const keys = REF_FMT_KEYS.filter(k => count.get(k) || CST.kind === k)
+  const html = `<button type="button" data-kind="" aria-pressed="${!CST.kind}">All</button>` +
+    keys.map(k => `<button type="button" data-kind="${k}" aria-pressed="${CST.kind === k}">${esc(fmtPlural(k))}<em>${count.get(k) || 0}</em></button>`).join('')
+  if (html !== el.dataset.html) { el.innerHTML = html; el.dataset.html = html } // (unchanged: left alone, so focus and scroll stay)
+  cstFmtFade()
+}
+// more kinds than fit: a mouse wheel scrolls the row sideways, and the edges fade where there's more
+function cstFmtFade() { const el = $('#cst-fmts'); if (!el) return; el.classList.toggle('more-l', el.scrollLeft > 2); el.classList.toggle('more-r', el.scrollLeft + el.clientWidth < el.scrollWidth - 2) }
+$('#cst-fmts').addEventListener('scroll', cstFmtFade, { passive: true })
+$('#cst-fmts').addEventListener('wheel', e => {
+  const el = e.currentTarget; if (el.scrollWidth <= el.clientWidth) return
+  e.preventDefault(); e.stopPropagation()
+  el.scrollLeft += Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX
+}, { passive: false })
+const cstEmptyBase53 = cstEmpty
+cstEmpty = function (on, q = '') { return cstEmptyBase53(on, on && CST.kind ? [fmtPlural(CST.kind), q].filter(Boolean).join(' · ') : q) }
+
+// ---- the label on the cards (called from cstDraw for each card big enough to read it)
+const FMT_TAGGED = new Set(['short', 'video', 'motion', 'gif', 'thumb', 'poster', 'carousel', 'ui', 'type', 'illus', 'threed', 'still'])
+function cstTag(n, w, h) {
+  if (w < 64) return
+  const k = n.fmt ??= fmtOf(n.r)
+  if (!FMT_TAGGED.has(k)) return
+  const g = CST.g, t = fmtLabel(k).toUpperCase(), fs = Math.min(10.5, Math.max(8.5, w * .055))
+  g.font = `600 ${fs}px ${CST.colors.font}`
+  g.textAlign = 'left'; g.textBaseline = 'middle'
+  const tw = g.measureText(t).width + fs * 1.6 + 6, th = fs * 2, x = n.px - w / 2 + Math.max(4, w * .035), y = n.py + h / 2 - th - Math.max(4, w * .035)
+  const a = g.globalAlpha
+  const rr = (a, b, c, d, e) => g.roundRect ? g.roundRect(a, b, c, d, e) : g.rect(a, b, c, d)
+  g.fillStyle = 'rgba(10,10,9,.66)'; g.beginPath(); rr(x, y, tw, th, 5); g.fill()
+  g.fillStyle = REF_FMT[k][2]; g.beginPath(); rr(x + fs * .7, y + th / 2 - 2.5, 5, 5, 1.5); g.fill()
+  g.fillStyle = '#fff'; g.fillText(t, x + fs * .7 + 9, y + th / 2 + .5)
+  g.globalAlpha = a
+}
+
+// ---- Group the map by: Look (the clusters Dailies finds) / Type / Purpose / Source / Colour
+const CST_BY = ['look', 'type', 'purpose', 'source', 'colour']
+CST.by = CST_BY.includes(lsGet('dailies:cstby')) ? lsGet('dailies:cstby') : 'look'
+function cstKeyOf(r, by) {
+  if (by === 'type') return fmtOf(r)
+  if (by === 'source') return r.kind === 'note' ? 'note' : r.source || 'web'
+  if (by === 'colour') { const h = palOf(r)[0]; return h ? hueBucket(h) : '_none' }
+  if (by === 'purpose') return forOf(r)[0] || forGuess(r)[0] || '_none' // (not marked yet: Dailies' guess, said so in a note)
+  return ''
+}
+function cstKeyName(k, by) {
+  if (k === '_none') return by === 'colour' ? 'No colour yet' : 'Not sure yet'
+  if (by === 'type') return fmtPlural(k)
+  if (by === 'source') return k === 'note' ? 'Notes' : info(k).label
+  if (by === 'colour') return cstHueName(k)
+  if (by === 'purpose') return SAVED_FOR_MAP.get(k) || k
+  return k
+}
+function cstKeySig() { return CST.by + '|' + CST.nodes.map(n => n.id + ':' + cstKeyOf(n.r, CST.by)).join(',') }
+function cstGroupBy() {
+  const by = CST.by, ns = CST.nodes, groups = new Map()
+  for (const n of ns) { n.fmt = undefined; const k = cstKeyOf(n.r, by); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(n) }
+  const comms = [...groups].sort((a, b) => (a[0] === '_none') - (b[0] === '_none') || b[1].length - a[1].length)
+  const dark = CST_HUES === CST_HUES_DARK
+  CST.labels = comms.map(([k, nodes], i) => {
+    for (const n of nodes) n.g = i
+    const own = by === 'colour' && k !== '_none' && !(dark ? ['black'] : ['white']).includes(k) && (CST_COLOURS.find(c => c[0] === k) || [])[1]
+    return { nodes, name: cstKeyName(k, by), hue: own || CST_HUES[i % CST_HUES.length], key: k }
+  })
+  CST.keySig = cstKeySig()
+  const from = CST.fresh ? null : new Map(ns.map(n => [n, [n.x, n.y]]))
+  CST.fresh = CST.replace = false
+  cstPlace()
+  if (from) CST.tw = { t0: CST.t, from } // (cards glide to their new group)
+  cstLabelPlaces()
+}
+// Dailies reading more of the library re-works the lines; the groups (and where the cards sit) change only if someone's group did
+const cstGroupsBase53 = cstGroups
+cstGroups = function () {
+  if (CST.by === 'look') return cstGroupsBase53()
+  if (!CST.fresh && CST.labels.length && (cstKeySig() === CST.keySig || BR.indexing)) { cstLabelPlaces(); if (BR.indexing) cstRegroupSoon(); return } // (while Dailies reads the library, the map doesn't reshuffle every few seconds)
+  cstGroupBy()
+}
+function cstSetBy(by) {
+  if (!CST_BY.includes(by)) return
+  const was = CST.by
+  CST.by = by; lsSet('dailies:cstby', by)
+  cstBySync()
+  if (!CST.on || was === by) return
+  if (CST.fresh) return // (still arranging: the clusters come out grouped this way)
+  const keep = CST.focus
+  if (by === 'look') { CST.replace = true; if (CST.edges.length) cstGroupsBase53() } else cstGroupBy() // (lines still being worked out: they place the clusters when they arrive)
+  CST.aim = null; CST.glide = null; CST.dirty = true
+  if (keep && CST.byId.get(keep.id) === keep) cstFocus(keep); else CST.fit = true
+  if (by === 'purpose' && !lsGet('dailies:cstpurpose')) {
+    const marked = CST.nodes.filter(n => forOf(n.r).length).length
+    if (marked < CST.nodes.length * .5) toast('Most aren’t marked yet, so Dailies guessed from what they are. Open one and tap what you saved it for.')
+    lsSet('dailies:cstpurpose', '1')
+  }
+}
+function cstBySync() { for (const b of document.querySelectorAll('#cst-by [data-by]')) b.setAttribute('aria-pressed', String(b.dataset.by === CST.by)) }
+$('#cst-by').addEventListener('click', e => { const b = e.target.closest('[data-by]'); if (b) cstSetBy(b.dataset.by) })
+// a reference marked, saved or deleted while the map is open: its group follows (only when the groups really changed)
+let cstRegroupT = 0
+function cstRegroupSoon() {
+  clearTimeout(cstRegroupT)
+  cstRegroupT = setTimeout(() => {
+    if (BR.indexing) { cstRegroupSoon(); return }
+    if (!CST.on || CST.by === 'look' || CST.fresh || !CST.nodes.length || cstKeySig() === CST.keySig) return
+    const keep = CST.focus
+    cstGroupBy()
+    if (keep && CST.byId.get(keep.id) === keep) cstFocus(keep)
+  }, BR.indexing ? 4000 : 500)
+}
+const cstSyncBase53 = cstSync
+cstSync = function (...a) {
+  const out = cstSyncBase53.apply(this, a)
+  for (const n of CST.nodes) n.fmt = undefined // (what Dailies sees may have changed: labels are worked out again, from the cache when nothing did)
+  if (CST.on) { cstFmtChips(); cstRegroupSoon() }
+  return out
+}
+const cstOpenBase53 = cstOpen
+cstOpen = function (id) {
+  cstBySync()
+  const out = cstOpenBase53(id)
+  cstFmtChips()
+  return out
+}
+// the bar under the map says what it is (and what you saved it for)
+const cstFocusBarBase53 = cstFocusBar
+cstFocusBar = function () {
+  cstFocusBarBase53()
+  const n = CST.focus, sub = n && $('#cst-focus .cst-tx span')
+  if (!sub) return
+  const k = fmtOf(n.r), f = forOf(n.r).map(x => SAVED_FOR_MAP.get(x))
+  const pre = [k !== 'link' && k !== 'image' ? fmtLabel(k) : '', f.length ? 'for ' + f.slice(0, 2).join(', ') : ''].filter(Boolean).join(' · ')
+  if (pre) sub.textContent = pre + ' · ' + sub.textContent
+}
 </script>
 </body></html>
