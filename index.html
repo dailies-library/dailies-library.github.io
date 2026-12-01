@@ -2372,6 +2372,10 @@ body.notes-mode .top { border-bottom-color: var(--line-2); }
 @media (max-width: 760px) { .cv-bar svg.ic { width: 21px; height: 21px; } .cv-bar .sep { margin: 8px 4px; } }
 @media (prefers-reduced-motion: reduce) { .cv-bar button:active svg.ic { scale: 1; } }
 .cv-bar.more-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); }
+/* where you are inside a board within a board (1 Dec): only inside a project, where the board-name menu is hidden */
+.cv-here { display: none; align-self: center; font: 500 14px var(--ui); color: var(--text); max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-here::before { content: '/'; margin: 0 8px 0 2px; color: var(--faint); }
+.pj-stage .cv-here:not([hidden]) { display: inline-block; }
 /* contact sheet: a plain label, a line to search on, text tags, square pictures with no captions until you point at one */
 .lib-head { display: flex; align-items: center; gap: 10px; font: 500 13px var(--ui); color: var(--muted); }
 .lib-count { margin-left: auto; color: var(--faint); }
@@ -2852,6 +2856,13 @@ a, button, label, .card, input, select, summary { touch-action: manipulation; -w
   #add-form .foot .btn { height: 48px; padding: 0 28px; font-size: 15px; }
 }
 #add-form .drop.phonepick { min-height: 48px; }
+/* phones (1 Dec): Categories and Slack lead the scrolling filter row so they're never off the edge, and the row's right edge
+   fades while there's more to scroll (the Tester couldn't find Categories at all) */
+@media (max-width: 760px) {
+  .row2 > .tabtail { order: 0; }
+  .row2.more-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); }
+}
+@media (max-width: 760px) { .row2:not(.more-r) { -webkit-mask-image: none; mask-image: none; } } /* (scrolled to the end: no fade left over) */
 /* ======== smoothness, everywhere ======== */
 html { scrollbar-gutter: stable; } /* opening a panel hides the page scrollbar: keep its space so nothing shifts sideways */
 /* panels, sheets and the detail view: the dim fades, the panel lifts in, and both ease out when closed */
@@ -3339,6 +3350,7 @@ body.pj-listmode #cv-vp, body.pj-listmode .cv-bar, body.pj-listmode .cv-top, bod
   <div class="cv-hint" id="cv-hint" hidden><h3>Start this board</h3><p>Pick references from your Library and they land here as a collage. <span class="hint-dbl">Double-click</span> anywhere to write.</p><button type="button" class="btn primary" id="cv-hint-add">Add references</button></div>
   <div class="cv-top">
     <button class="btn cv-back" id="cv-back" type="button" hidden>← <span></span></button>
+    <span class="cv-here" id="cv-here" hidden></span>
     <button class="btn cv-title" id="cv-title" type="button" aria-haspopup="menu"><span id="cv-name">Canvas</span> ▾</button>
     <button class="btn primary" id="cv-add" type="button" aria-pressed="false" title="Add references from your library"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>Add</button>
     <button class="btn" id="cv-sb" type="button" aria-haspopup="menu" hidden title="Play the shots as an animatic, export a storyboard PDF or a shot list"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>Storyboard <em></em> ▾</button>
@@ -6803,6 +6815,15 @@ $('#grid').addEventListener('click', e => {
   openDetail(c.dataset.id)
 })
 
+// the filter row's fade on a phone: shown only while there's more to the right
+{
+  const row = $('#tabtail') && $('#tabtail').parentElement
+  if (row) {
+    const fade = () => row.classList.toggle('more-r', row.scrollWidth - row.clientWidth - row.scrollLeft > 4)
+    row.addEventListener('scroll', fade, { passive: true }); addEventListener('resize', fade); new ResizeObserver(fade).observe(row)
+    new MutationObserver(fade).observe(row, { childList: true, subtree: true })
+  }
+}
 // ------------------------------------------------------------------ picking several cards
 // touch: press and hold a card to pick it; then taps pick more
 let lp = null
@@ -10450,7 +10471,10 @@ function renderSites() {
   // A star keeps a site in Favourites; the ones you saved yourself start starred (Rohit, 26 Oct: favourites as a filter, no separate Discover)
   const saved = S.refs.filter(r => isSite(r) && !DELETING.has(r.id)).sort((x, y) => String(y.savedAt || '').localeCompare(String(x.savedAt || '')))
   const have = new Set(saved.map(r => libKey(r.url || '')))
-  const base = [...saved, ...libRefs().filter(r => !have.has(libKey(r.url))).sort((x, y) => x.title.localeCompare(y.title))]
+  // your own sites first (newest first); every site from the ready-made list stays in its A–Z place, saved or not, so starring
+  // or moving one doesn't send it jumping to the top (bug hunt, 1 Dec)
+  const own = saved.filter(r => !libOf(r)), listed = [...saved.filter(r => libOf(r)), ...libRefs().filter(r => !have.has(libKey(r.url)))]
+  const base = [...own, ...listed.sort((x, y) => nameOf(x).localeCompare(nameOf(y)))]
   const archOn = !!S.siteArch, archCount = base.filter(isArch).length
   if (archOn && !archCount) S.siteArch = false
   const favOnly = !!S.siteFav && !S.siteArch, price = S.sitePrice || null
@@ -11606,6 +11630,7 @@ vp.addEventListener('pointerdown', e => {
   CV.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
   if (CV.pointers.size === 2) {
     if (CV.drag && CV.drag.kind === 'stroke') CV.drag.path.remove()
+    if (CV.drag && CV.drag.kind === 'marquee') CV.drag.box.remove() // (a box started by holding gives way to the pinch; what it picked stays picked)
     if (CV.drag && CV.drag.kind === 'gmove' && CV.drag.moved) { vp.classList.remove('moving'); commitGroup(CV.drag) } // (a second finger mid-drag: keep what was moved, saved)
     else if (CV.drag && CV.drag.kind === 'move' && CV.drag.moved && CV.items.get(CV.drag.id)) { vp.classList.remove('moving'); commitMove(CV.drag, CV.items.get(CV.drag.id)) }
     const [a, b] = [...CV.pointers.values()]
@@ -11617,7 +11642,24 @@ vp.addEventListener('pointerdown', e => {
   const hit = e.target.closest('.cv-item, .cv-strokes path, .cv-links [data-id]')
   const id = hit && hit.dataset.id
   const tool = CV.space ? 'hand' : CV.tool
-  if (e.pointerType === 'touch' && !id && tool === 'select' && S.canWrite) { select(null); return startPan(e) } // (on a phone one finger on empty board moves it, as people expect, and a tap there clears the selection)
+  if (e.pointerType === 'touch' && !id && tool === 'select' && S.canWrite) { // (on a phone one finger on empty board moves it, as people expect, and a tap there clears the selection)
+    select(null); startPan(e)
+    // …and holding still for a moment first turns that finger into a box to pick several cards (1 Dec)
+    const pid = e.pointerId, sx = e.clientX, sy = e.clientY, start = p
+    clearTimeout(CV.holdT)
+    CV.holdT = setTimeout(() => {
+      const d = CV.drag, now = CV.pointers.get(pid)
+      if (!d || d.kind !== 'pan' || CV.pointers.size !== 1 || !now || Math.hypot(now.x - sx, now.y - sy) > 8) return
+      CV.view.x = d.vx; CV.view.y = d.vy; applyView() // (back to exactly where it was: the few pixels it drifted don't count)
+      vp.classList.remove('panning')
+      const box = Object.assign(document.createElement('div'), { className: 'cv-marquee' })
+      box.style.borderWidth = 1 / CV.view.z + 'px'
+      world.appendChild(box)
+      CV.drag = { kind: 'marquee', sx: start.x, sy: start.y, box, base: [] }
+      try { navigator.vibrate && navigator.vibrate(12) } catch {}
+    }, 450)
+    return
+  }
   if (e.button === 1 || tool === 'hand' || !S.canWrite) return startPan(e)
   if (tool === 'connect') { const ci = id && CV.items.get(id); if (ci && ci.type !== 'stroke' && ci.type !== 'arrow') { select(id); return startConnect(id) } return startPan(e) }
   if (tool === 'pen') {
@@ -11789,6 +11831,7 @@ function editArrowLabel(id) {
   inp.addEventListener('pointerdown', e => e.stopPropagation())
 }
 function endPointer(e) {
+  clearTimeout(CV.holdT) // (a finger lifted before the hold: just a tap or a pan)
   CV.pointers.delete(e.pointerId)
   const d = CV.drag
   if (!d) return
@@ -12514,6 +12557,9 @@ function syncCvTop() {
   $('#cv-back').hidden = !par
   if (par) { $('#cv-back span').textContent = par.name || 'Canvas'; $('#cv-back').dataset.id = par.id }
   $('#cv-name').textContent = (c || {}).name || 'Canvas'
+  // inside a project the board's own name menu is hidden, so a board within a board says where you are: "← Parent  /  This board"
+  $('#cv-here').hidden = !par
+  if (par) $('#cv-here').textContent = (c || {}).name || 'Board'
 }
 $('#cv-back').onclick = () => { const id = $('#cv-back').dataset.id; if (id) openCanvas(id) }
 
