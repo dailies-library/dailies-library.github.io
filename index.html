@@ -5585,7 +5585,7 @@ async function stopPinImport() {
   run.halted = new Set(open) // pins of these boards that still turn up (already on their way) are turned away
   GHOST.clear(); render()
   const have = (S.settings && S.settings.pinterest) || []
-  try { await setSetting({ pinterest: have.filter(b => !open.includes(b.url)) }); await markUnfollowed(open) } catch { /* it stays followed: harmless */ }
+  try { await setSetting({ pinterest: have.filter(b => !open.includes(b.url)) }); await markUnfollowed(open); sendBoards() } catch { /* it stays followed: harmless */ } // (the extension hears at once: following again later reads those boards whole)
   renderImpProgress()
 }
 // Pins the extension has read but not stored yet: on the wall at once with Pinterest's own picture, then swapped for the
@@ -7179,7 +7179,7 @@ function knownBoard(name) {
 async function unfollowBoard(name) {
   const f = boardFollows(name)
   await setSetting({ [f.k]: f.list.filter(x => !f.match(x)) }).catch(() => {})
-  if (f.k === 'pinterest') await markUnfollowed(f.list.filter(f.match).map(x => x.url))
+  if (f.k === 'pinterest') { await markUnfollowed(f.list.filter(f.match).map(x => x.url)); sendBoards() } // (the extension hears at once, so following it again later reads it whole instead of skipping pins it saw before)
 }
 function closeMenu() {
   $('#cardmenu').hidden = true
