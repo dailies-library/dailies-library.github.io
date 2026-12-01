@@ -2547,6 +2547,25 @@ body.selecting .fab { display: none !important; }
 /* over the map, notes and the picked tray sit above the bottom bar, never on it (Tester, 1 Dec) */
 body:has(#cst:not([hidden])) .toast { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
 .cst-tray { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+/* colour dots beside the chips, and the strip of what matches (1 Dec) */
+.cst-hues { display: inline-flex; align-items: center; gap: 3px; padding: 0 4px; }
+.cst-chips .cst-hues button { width: 18px; height: 18px; min-width: 0; padding: 0; border-radius: 50%; border: 0; background: var(--c); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14); cursor: pointer; transition: scale .15s var(--ease-out, ease), box-shadow .15s ease; }
+.cst-chips .cst-hues button:hover { scale: 1.15; background: var(--c); }
+.cst-chips .cst-hues button[aria-pressed="true"] { background: var(--c); box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--text); }
+.cst-strip { position: absolute; left: 18px; right: 18px; top: 108px; z-index: 2; display: flex; align-items: center; gap: 10px; pointer-events: none; }
+.cst-strip[hidden] { display: none; }
+.cst-strip > * { pointer-events: auto; }
+.cst-strip-row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 4px; border-radius: 12px; background: color-mix(in srgb, var(--raised) 88%, transparent); border: 1px solid var(--line-2); backdrop-filter: blur(8px); max-width: calc(100% - 150px); }
+.cst-strip-row::-webkit-scrollbar { display: none; }
+.cst-strip-row button { position: relative; flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: var(--surface-2); cursor: pointer; display: grid; place-items: center; transition: transform .15s var(--ease-out, ease); }
+.cst-strip-row button:hover { transform: translateY(-2px); }
+.cst-strip-row button[aria-current] { box-shadow: 0 0 0 1.5px #0d99ff; }
+.cst-strip-row img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cst-strip-row i { font-style: normal; font: 500 13px var(--ui); color: var(--muted); }
+.cst-strip-row b { position: absolute; right: 3px; bottom: 3px; width: 12px; height: 12px; border-radius: 50%; background: rgba(10, 10, 9, .65); }
+.cst-strip-row b::after { content: ''; position: absolute; left: 4.5px; top: 3px; border-left: 4.5px solid #fff; border-top: 3px solid transparent; border-bottom: 3px solid transparent; }
+.cst-strip-row em { align-self: center; padding: 0 8px; font-style: normal; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.cst-strip .cst-ghost { background: var(--raised); }
 /* ---- category card: tinted with its pictures' colour */
 .taghead { background: radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--tint, transparent) 30%, transparent), transparent 62%), linear-gradient(135deg, var(--surface-2), var(--surface) 70%); border-color: color-mix(in srgb, var(--tint, var(--line)) 26%, var(--line)); transition: background .4s ease; }
 .taghead .th-kicker { color: color-mix(in srgb, var(--tint, var(--muted)) 55%, var(--muted)); }
@@ -3529,7 +3548,8 @@ body.pj-listmode #cv-vp, body.pj-listmode .cv-bar, body.pj-listmode .cv-top, bod
   </div>
   <div class="cst-tip" id="cst-tip" hidden></div>
   <div class="cst-focus" id="cst-focus" hidden></div>
-  <div class="cst-chips" id="cst-chips" role="toolbar" aria-label="Show only"><button type="button" data-kind="" aria-pressed="true">All</button><button type="button" data-kind="video" aria-pressed="false">Videos</button><button type="button" data-kind="image" aria-pressed="false">Images</button><button type="button" data-kind="note" aria-pressed="false">Notes</button><i aria-hidden="true"></i><button type="button" data-shape="9:16" aria-pressed="false">9:16</button><button type="button" data-shape="16:9" aria-pressed="false">16:9</button><button type="button" data-shape="4:5" aria-pressed="false">4:5</button><button type="button" data-shape="1:1" aria-pressed="false">1:1</button></div>
+  <div class="cst-chips" id="cst-chips" role="toolbar" aria-label="Show only"><button type="button" data-kind="" aria-pressed="true">All</button><button type="button" data-kind="video" aria-pressed="false">Videos</button><button type="button" data-kind="image" aria-pressed="false">Images</button><button type="button" data-kind="note" aria-pressed="false">Notes</button><i aria-hidden="true"></i><button type="button" data-shape="9:16" aria-pressed="false">9:16</button><button type="button" data-shape="16:9" aria-pressed="false">16:9</button><button type="button" data-shape="4:5" aria-pressed="false">4:5</button><button type="button" data-shape="1:1" aria-pressed="false">1:1</button><i aria-hidden="true"></i><span class="cst-hues" id="cst-hues" aria-label="Main colour"></span></div>
+  <div class="cst-strip" id="cst-strip" hidden aria-label="What matches"></div>
   <div class="cst-empty" id="cst-empty" hidden></div>
   <div class="cst-tray" id="cst-tray" hidden aria-label="Picked references"></div>
   <div class="cst-intro" id="cst-intro" hidden role="note"><b>Your library as a map</b><span>Each card is a reference. Ones that look or read alike sit close together, and lines join the most alike.</span><span>Click a card to follow its thread · click a cluster's name to fly in.</span><button type="button">Got it</button></div>
@@ -12909,7 +12929,7 @@ function cstOpen(id) {
   CST.hover = null; CST.aim = null; CST.glide = null; CST.trail = []
   const n = typeof id === 'string' ? CST.byId.get(id) : null
   $('#cst-q').value = !n && S.q.trim() ? S.q : ''
-  cstSetChips(null, null) // (each visit starts with every type and shape showing)
+  cstSetChips(null, null); cstClearHue() // (each visit starts with every type, shape and colour showing)
   cstSearch()
   if (n) cstFocus(n)
   else { CST.focus = null; CST.follow = false; CST.fit = true; if (fresh) CST.cam.k = 4 } // (the first time: it settles in from far out)
@@ -13540,12 +13560,12 @@ function cstChipFilter(r) { return (!CST.kind || CST_KIND[CST.kind](r)) && (!CST
 function cstSearch() {
   const q = $('#cst-q').value.trim(), terms = q ? searchTerms(q) : []
   const n = $('#cst-n')
-  if (!terms.length && !CST.kind && !CST.shape) { CST.match = null; CST.dirty = true; n.textContent = cstCountText(cstRefs()); cstEmpty(false); if (CST.on && !CST.fit && !CST.focus && CST.hadMatch) { CST.fit = true; CST.aim = null } CST.hadMatch = false; return }
+  if (!terms.length && !CST.kind && !CST.shape && !CST.hue) { CST.match = null; CST.dirty = true; n.textContent = cstCountText(cstRefs()); cstEmpty(false); if (CST.on && !CST.fit && !CST.focus && CST.hadMatch) { CST.fit = true; CST.aim = null } CST.hadMatch = false; return }
   const all = cstRefs(), ids = all.filter(r => (!terms.length || termsMatch(r, terms)) && cstChipFilter(r)).map(r => r.id)
   CST.match = new Set(ids); CST.hadMatch = true; CST.dirty = true
   n.textContent = ids.length ? `${ids.length} shown` : 'Nothing matches'
   if (CST.focus) cstUnfocus()
-  cstEmpty(!ids.length, q || [CST.kind && { video: 'Videos', image: 'Images', note: 'Notes' }[CST.kind], CST.shape].filter(Boolean).join(' · '))
+  cstEmpty(!ids.length, q || [CST.kind && { video: 'Videos', image: 'Images', note: 'Notes' }[CST.kind], CST.shape, CST.hue && cstHueName(CST.hue)].filter(Boolean).join(' · '))
   if (!ids.length) { cstShowAll(); return } // (nothing to go to: the whole map, with a word on what to try, instead of a dark corner)
   cstGoToMatch()
 }
@@ -13569,10 +13589,10 @@ $('#cst-fit').onclick = cstShowAll
 function cstEmpty(on, q = '') {
   const el = $('#cst-empty'); if (!el) return
   el.hidden = !on
-  const words = $('#cst-q').value.trim(), chips = !!(CST.kind || CST.shape)
+  const words = $('#cst-q').value.trim(), chips = !!(CST.kind || CST.shape || CST.hue)
   if (on) el.innerHTML = `<b>Nothing matches “${esc(q.slice(0, 40))}”</b>${words ? '<span>Try a tag, a colour, a creator, or a word from a title.</span>' : ''}<button type="button" class="cst-clear">${chips ? (words ? 'Clear search and filters' : 'Clear filters') : 'Clear search'}</button>`
 }
-$('#cst-empty').addEventListener('click', e => { if (!e.target.closest('.cst-clear')) return; $('#cst-q').value = ''; cstSetChips(null, null); cstSearch(); $('#cst-q').focus() })
+$('#cst-empty').addEventListener('click', e => { if (!e.target.closest('.cst-clear')) return; $('#cst-q').value = ''; cstSetChips(null, null); cstClearHue(); cstSearch(); $('#cst-q').focus() })
 function cstSetChips(kind, shape) {
   CST.kind = kind; CST.shape = shape
   for (const c of $('#cst-chips').querySelectorAll('[data-kind]')) c.setAttribute('aria-pressed', String((c.dataset.kind || null) === CST.kind))
@@ -15936,5 +15956,83 @@ const cstWhys = n => n.nb.slice(0, 8).map(j => CST.nodes[j]).filter(Boolean).map
 // deleted or changed references: the tray follows the map whenever the map takes in the library again
 const cstSyncBase2 = cstSync
 cstSync = function (...a) { const out = cstSyncBase2.apply(this, a); if (CST.on && CST.pins && CST.pins.length) cstTray(); return out }
+// ======== Constellation, part 3 (1 Dec): a strip of what matches, and colour mode ========
+
+// ---- colour mode: a row of colour dots beside the chips; one lights up the references whose main colours are that colour
+const CST_COLOURS = [['red', '#e5484d'], ['orange', '#f76b15'], ['yellow', '#ffc53d'], ['green', '#46a758'], ['teal', '#12a594'], ['blue', '#3e63dd'], ['purple', '#8e4ec6'], ['pink', '#e93d82'], ['brown', '#8d6748'], ['black', '#111111'], ['white', '#f4f2ea'], ['grey', '#8b8d98']]
+const cstHueName = h => h ? h[0].toUpperCase() + h.slice(1) : ''
+function hueBucket(hex) { // a colour's everyday name, from its hue, saturation and lightness
+  const [r, g, b] = hexRgb(hex).map(v => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn
+  const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0
+  if (l < .13) return 'black'
+  if (l > .9 && s < .3) return 'white'
+  if (s < .14) return l > .75 ? 'white' : 'grey'
+  let h = !d ? 0 : mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4
+  h = (h * 60 + 360) % 360
+  if (h >= 15 && h < 45 && l < .42) return 'brown'
+  if ((h < 12 || h >= 345) && s < .4) return l > .6 ? 'pink' : 'brown' // (a soft, greyish red reads as pink or brown, not red)
+  return h < 12 || h >= 345 ? 'red' : h < 40 ? 'orange' : h < 68 ? 'yellow' : h < 160 ? 'green' : h < 195 ? 'teal' : h < 255 ? 'blue' : h < 290 ? 'purple' : 'pink'
+}
+// a reference counts when the colour takes a real share of it (its top colours, at 12% or more)
+function cstHueOf(r, hue) {
+  const pal = (r.pal || []).slice(0, 4).map(x => { const [h, n] = String(x).split(':'); return { h, n: +n || 0 } }).filter(x => HEX.test(x.h))
+  return pal.some((x, i) => (x.n >= 12 || (i === 0 && !x.n)) && hueBucket(x.h) === hue)
+}
+$('#cst-hues').innerHTML = CST_COLOURS.map(([k, c]) => `<button type="button" data-hue="${k}" aria-pressed="false" title="${cstHueName(k)}" aria-label="${cstHueName(k)}" style="--c:${c}"></button>`).join('')
+$('#cst-hues').addEventListener('click', e => {
+  const b = e.target.closest('[data-hue]'); if (!b) return
+  e.stopPropagation()
+  CST.hue = CST.hue === b.dataset.hue ? null : b.dataset.hue
+  cstHueSync(); cstSearch()
+})
+function cstHueSync() { for (const b of $('#cst-hues').querySelectorAll('[data-hue]')) b.setAttribute('aria-pressed', String(b.dataset.hue === CST.hue)) }
+const cstChipFilterBase = cstChipFilter
+cstChipFilter = function (r) { return cstChipFilterBase(r) && (!CST.hue || cstHueOf(r, CST.hue)) }
+function cstClearHue() { CST.hue = null; cstHueSync() } // (only a fresh visit and Clear filters do this; All and the shapes leave the colour as it is)
+
+// ---- the strip: what matches, as a row of thumbnails under the chips. Click one to go to it on the map (matches spread far
+// apart no longer leave half of them off screen); "Pick all" drops them all into the tray (Tester, 1 Dec)
+function cstStrip() {
+  const el = $('#cst-strip'); if (!el) return
+  const ids = CST.on && CST.match ? [...CST.match] : []
+  if (CST.topBase == null) CST.topBase = CST.top
+  if (!ids.length) { el.hidden = true; el.innerHTML = ''; CST.top = CST.topBase; return }
+  const refs = ids.map(id => byId(id)).filter(Boolean), show = refs.slice(0, 240)
+  const th = r => r.image ? `<img alt="" loading="lazy" src="${esc(wallSrc(r))}"${focusAttr(r)}>` : `<i>${esc(shortTitle(r).slice(0, 1))}</i>`
+  const tint = r => { const h = palOf(r)[0]; return h ? ` style="background:${h}"` : '' } // (its main colour shows while the picture loads)
+  el.innerHTML = `<div class="cst-strip-row">${show.map(r => `<button type="button" data-strip="${esc(r.id)}" title="${esc(shortTitle(r).slice(0, 80))}"${tint(r)}${CST.focus && CST.focus.id === r.id ? ' aria-current' : ''}>${th(r)}${isVideo(r) ? '<b aria-hidden="true"></b>' : ''}</button>`).join('')}${refs.length > show.length ? `<em>+${refs.length - show.length}</em>` : ''}</div>` +
+    (S.canWrite ? `<button type="button" class="cst-ghost" data-strip-pick>Pick all ${refs.length}</button>` : '')
+  el.hidden = false
+  CST.top = Math.max(CST.topBase, el.offsetTop + el.offsetHeight + 8) // (matches are framed below the strip, never behind it)
+}
+$('#cst-strip').addEventListener('click', e => {
+  const b = e.target.closest('[data-strip]')
+  if (b) { const n = CST.byId.get(b.dataset.strip); if (n) cstFocus(n); return }
+  if (e.target.closest('[data-strip-pick]') && S.canWrite && CST.match) {
+    const add = [...CST.match].filter(id => byId(id) && !CST.pins.includes(id))
+    CST.pins.push(...add); CST.dirty = true; cstTray(); cstFocusBar()
+    toast(add.length ? `Picked ${plural(add.length, 'reference')}` : 'Already picked')
+  }
+})
+// the strip appears first, then the matches are framed below it (no jump once it shows)
+const cstSearchBase = cstSearch
+cstSearch = function (...a) { const out = cstSearchBase.apply(this, a); cstStrip(); if (CST.match && CST.match.size) cstGoToMatch(); return out }
+// a new focus only moves the ring in the strip: no re-drawing it, so its sideways scroll stays where you left it
+function cstStripCurrent() { const id = CST.focus && CST.focus.id; for (const b of $('#cst-strip').querySelectorAll('[data-strip]')) b.toggleAttribute('aria-current', b.dataset.strip === id) }
+const cstFocusBase3 = cstFocus
+cstFocus = function (n) { const out = cstFocusBase3(n); cstStripCurrent(); return out }
+const cstUnfocusBase3 = cstUnfocus
+cstUnfocus = function () { const out = cstUnfocusBase3(); cstStripCurrent(); return out }
+// a window resize measures the bar again: the strip's room is added back on top of the new measure
+const cstSizeBase3 = cstSize
+cstSize = function (...a) { CST.topBase = null; const out = cstSizeBase3.apply(this, a); if (CST.on) cstStrip(); return out }
+const cstCloseBase3 = cstClose
+cstClose = function () { cstCloseBase3(); const el = $('#cst-strip'); if (el) el.hidden = true; if (CST.topBase != null) CST.top = CST.topBase; CST.topBase = null }
+// a normal mouse wheel over the strip scrolls it sideways, and never zooms the map behind it
+$('#cst-strip').addEventListener('wheel', e => {
+  const row = e.target.closest('.cst-strip-row'); if (!row) return
+  e.stopPropagation(); e.preventDefault()
+  row.scrollLeft += Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX
+}, { passive: false })
 </script>
 </body></html>
