@@ -2936,6 +2936,30 @@ input, textarea, select, .field { transition: border-color .18s ease, box-shadow
 #d-stage img.dpic.soft:not(.ready) { filter: blur(10px); }
 #d-stage img.dpic.soft { transition: filter .24s var(--ease-out); }
 @media (prefers-reduced-motion: reduce) { #d-stage img.dpic.soft:not(.ready) { filter: none; } }
+
+/* ======== smoother waiting, pass 2 (1 Dec) ======== */
+/* a picture comes into focus over its own main colour: a light blur and a hair of scale lift as it lands */
+.frame > img:not(.hov) { filter: blur(8px); scale: 1.03; transition: transform .45s cubic-bezier(.2, .7, .2, 1), opacity .4s var(--ease-out), filter .45s var(--ease-out), scale .5s var(--ease-out); }
+.frame > img.ld:not(.hov) { filter: none; scale: 1; }
+/* still loading: a quiet sheen passes over the colour, so it reads as "on its way", not "empty" */
+.frame:has(> img:not(.ld):not(.hov))::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .08) 50%, transparent 70%); background-size: 250% 100%; animation: sk 1.6s ease-in-out infinite; }
+/* the Library's first paint: the first cards cascade up (once; after that they are simply there) */
+html:not(.painted) #grid .col > .card { animation: cardin .42s var(--ease-out) backwards; }
+@keyframes cardin { from { opacity: 0; translate: 0 10px; } }
+html:not(.painted) #grid .col > .card:nth-child(2) { animation-delay: 40ms; } html:not(.painted) #grid .col > .card:nth-child(3) { animation-delay: 80ms; }
+html:not(.painted) #grid .col > .card:nth-child(4) { animation-delay: 120ms; } html:not(.painted) #grid .col > .card:nth-child(5) { animation-delay: 160ms; }
+html:not(.painted) #grid .col > .card:nth-child(6) { animation-delay: 300ms; } html:not(.painted) #grid .col > .card:nth-child(7) { animation-delay: 240ms; }
+html:not(.painted) #grid .col > .card:nth-child(8) { animation-delay: 280ms; } html:not(.painted) #grid .col > .card:nth-child(n+9) { animation-delay: 300ms; }
+/* a new search, tab or filter: the results settle in */
+#grid.gswap { animation: gswap .26s var(--ease-out); }
+@keyframes gswap { from { opacity: .35; translate: 0 6px; } }
+/* something new on a board eases in (scale and opacity only: its place is its transform) */
+.cv-item[data-in] { animation: cvin .34s var(--ease-out); }
+@keyframes cvin { from { opacity: 0; scale: .94; } }
+@media (prefers-reduced-motion: reduce) {
+  .frame > img:not(.hov) { filter: none; scale: 1; }
+  .frame:has(> img:not(.ld):not(.hov))::after { animation: none; }
+}
 /* ---- the ElevenLabs-like finish, both themes */
 body { letter-spacing: -.005em; }
 .st-head b, .imp-body h2, #import h2, .dlg h2 { font-weight: 300 !important; letter-spacing: -.025em; }
@@ -16428,6 +16452,39 @@ cstFocusBar = function () {
   const k = fmtOf(n.r), f = forOf(n.r).map(x => SAVED_FOR_MAP.get(x))
   const pre = [k !== 'link' && k !== 'image' ? fmtLabel(k) : '', f.length ? 'for ' + f.slice(0, 2).join(', ') : ''].filter(Boolean).join(' · ')
   if (pre) sub.textContent = pre + ' · ' + sub.textContent
+}
+// ======== Smoother waiting, pass 2 (1 Dec) ========
+// Rohit asked for tiny animations so waiting never feels like waiting. Pass 1 (30 Nov): instant save, the big view's lens pull,
+// the saved-card ring. This pass: the Library arrives in a short cascade the first time, results settle in when the search or
+// tab changes (not on every background update), and new things on a board ease in instead of popping. The pictures' own focus
+// pull and the loading shimmer are CSS (19-motion.css).
+
+// the first Library paint cascades in; after that cards are simply there
+let motionPainted = false
+const renderBase54 = render
+let motionLastView = null
+render = function (...a) {
+  const out = renderBase54.apply(this, a)
+  if (!motionPainted && S.refs.length) { motionPainted = true; setTimeout(() => document.documentElement.classList.add('painted'), 1200) }
+  // a new search, tab, tag or colour: the results settle in (a background save or a picture arriving doesn't)
+  const view = [S.q, S.source, S.tag, S.color, S.smart && S.smart.q, S.similar].join('|')
+  if (motionLastView !== null && view !== motionLastView) { const g = $('#grid'); if (g) { g.classList.remove('gswap'); void g.offsetWidth; g.classList.add('gswap') } }
+  motionLastView = view
+  return out
+}
+// new things on a board ease in (added, pasted, undone back, or arriving from another device); opening a board doesn't animate
+const openCanvasBase54 = openCanvas
+openCanvas = function (...a) { CV.openedAt = performance.now(); return openCanvasBase54.apply(this, a) }
+const drawItemBase54 = drawItem
+drawItem = function (id) {
+  const had = CV.els.has(id)
+  const out = drawItemBase54(id)
+  const el = !had && CV.els.get(id)
+  if (el && el.namespaceURI !== SVGNS && performance.now() - (CV.openedAt || 0) > 700) {
+    el.dataset.in = '' // (an attribute, not a class: drawItem rewrites the class on every redraw)
+    setTimeout(() => delete el.dataset.in, 450)
+  }
+  return out
 }
 </script>
 </body></html>
