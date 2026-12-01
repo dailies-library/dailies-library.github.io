@@ -13231,7 +13231,7 @@ function cstLabelPlaces() { // a cluster's name sits just above its top card
   for (const l of CST.labels) {
     let x = 0, top = 1e9
     for (const n of l.nodes) { x += n.x; top = Math.min(top, n.y - n.h / 2) }
-    l.x = x / l.nodes.length; l.y = top - .25
+    l.x = x / l.nodes.length; l.y = top - .25; l.top = top
   }
 }
 function cstSpread() { // where the cards are and how far they reach (most of them; a few strays don't count)
@@ -13413,16 +13413,28 @@ function cstDraw() {
       })
     }
   }
-  // cluster names
+  // cluster names: just above the cluster's top card (a fixed few pixels, at any zoom), kept inside the screen below the bars,
+  // never over a lit card, and never on another name (the bigger cluster keeps its place; Tester, 1 Dec: names sat under the
+  // chip row, on cards, and on each other)
   g.font = `600 13px ${C.font}`; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = C.bg
+  const taken = []
+  if (R) for (const q of R.one) { if (q.px == null || !q.vis) continue; const w = q.ps * q.s * CST.ck, h = w * q.h; taken.push({ x: q.px - w / 2, y: q.py - h / 2, w, h }) }
+  const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
   for (const l of CST.labels) {
-    if (!l.vis || l.px == null || !l.name) continue
+    l.box = null
+    const name = (l.name || '').trim()
+    if (!l.vis || l.px == null || !name) continue
+    const t = (name.length > 34 ? name.slice(0, 32) + '…' : name) + '  ' + l.nodes.length, tw = g.measureText(t).width
+    const k = CST.cam.k, top = l.top != null ? cstOY() + (l.top - CST.cam.y) * k - 7 : l.py
+    const x = Math.min(CST.W - tw / 2 - 12, Math.max(tw / 2 + 12, l.px)), y = Math.min(CST.H - 10, Math.max(CST.top + 22, top))
+    const box = { x: x - tw / 2 - 6, y: y - 18, w: tw + 12, h: 22 }
+    if (taken.some(o => hit(box, o))) continue
+    taken.push(box)
     const a = M || R ? .35 : .95
-    const t = (l.name.length > 34 ? l.name.slice(0, 32) + '…' : l.name) + '  ' + l.nodes.length
-    g.globalAlpha = a * .8; g.strokeText(t, l.px, l.py) // a soft edge in the background colour keeps the name readable over lines
+    g.globalAlpha = a * .8; g.strokeText(t, x, y) // a soft edge in the background colour keeps the name readable over lines
     g.globalAlpha = a; g.fillStyle = l.hue
-    g.fillText(t, l.px, l.py)
-    const tw = g.measureText(t).width; l.box = { x: l.px - tw / 2 - 6, y: l.py - 18, w: tw + 12, h: 22 } // (where a click on the name lands)
+    g.fillText(t, x, y)
+    l.box = box // (where a click on the name lands)
   }
   g.globalAlpha = 1
 }
