@@ -2942,7 +2942,7 @@ input, textarea, select, .field { transition: border-color .18s ease, box-shadow
 .frame > img:not(.hov) { filter: blur(8px); scale: 1.03; transition: transform .45s cubic-bezier(.2, .7, .2, 1), opacity .4s var(--ease-out), filter .45s var(--ease-out), scale .5s var(--ease-out); }
 .frame > img.ld:not(.hov) { filter: none; scale: 1; }
 /* still loading: a quiet sheen passes over the colour, so it reads as "on its way", not "empty" */
-.frame:has(> img:not(.ld):not(.hov))::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .08) 50%, transparent 70%); background-size: 250% 100%; animation: sk 1.6s ease-in-out infinite; }
+.card:not(.isnew) .frame:has(> img:not(.ld):not(.hov))::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .08) 50%, transparent 70%); background-size: 250% 100%; animation: sk 1.6s ease-in-out infinite; }
 /* the Library's first paint: the first cards cascade up (once; after that they are simply there) */
 html:not(.painted) #grid .col > .card { animation: cardin .42s var(--ease-out) backwards; }
 @keyframes cardin { from { opacity: 0; translate: 0 10px; } }
@@ -2958,8 +2958,22 @@ html:not(.painted) #grid .col > .card:nth-child(8) { animation-delay: 280ms; } h
 @keyframes cvin { from { opacity: 0; scale: .94; } }
 @media (prefers-reduced-motion: reduce) {
   .frame > img:not(.hov) { filter: none; scale: 1; }
-  .frame:has(> img:not(.ld):not(.hov))::after { animation: none; }
+  .card:not(.isnew) .frame:has(> img:not(.ld):not(.hov))::after { animation: none; }
 }
+/* a file on its way up: its own picture at once, a thin bar filling along the bottom, a word in the corner (1 Dec) */
+.card.uploading { pointer-events: none; }
+.card.uploading .frame > img { opacity: .72 !important; filter: none !important; scale: 1 !important; }
+.card.uploading .info, .card.uploading .badge, .card.uploading .vlabel { display: none; }
+.upbar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; height: 3px; background: color-mix(in srgb, #000 35%, transparent); overflow: hidden; }
+.upbar i { position: absolute; inset: 0; background: var(--accent); transform-origin: left; transform: scaleX(.92); animation: upfill linear forwards; animation-timing-function: cubic-bezier(.3, .6, .4, 1); }
+@keyframes upfill { from { transform: scaleX(.03); } to { transform: scaleX(.92); } }
+.upword { position: absolute; left: 10px; top: 10px; z-index: 2; height: 22px; padding: 0 9px; display: inline-flex; align-items: center; border-radius: 6px; background: rgba(0, 0, 0, .62); color: #fff; font: 500 11.5px var(--ui); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.card.upfail .upbar i { background: #e5484d; animation: none; transform: scaleX(1); }
+.card.upfail .frame > img { opacity: .4 !important; }
+.card.uploading:not(.upfail) .frame::after { content: ''; position: absolute; inset: 0; height: auto; padding: 0; border-radius: 0; box-shadow: none; display: block; pointer-events: none; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .1) 50%, transparent 70%); background-size: 250% 100%; animation: sk 1.6s ease-in-out infinite; }
+/* Pinterest pins read but not yet stored: the same quiet sheen, so they read as "on their way" */
+.card.ghost:not(.uploading) .frame::after { content: ''; position: absolute; inset: 0; height: auto; padding: 0; border-radius: 0; box-shadow: none; display: block; pointer-events: none; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .08) 50%, transparent 70%); background-size: 250% 100%; animation: sk 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .upbar i { animation: none; transform: scaleX(.5); opacity: .7; } .card.uploading .frame::after, .card.ghost .frame::after { animation: none !important; } }
 /* ---- the ElevenLabs-like finish, both themes */
 body { letter-spacing: -.005em; }
 .st-head b, .imp-body h2, #import h2, .dlg h2 { font-weight: 300 !important; letter-spacing: -.025em; }
@@ -4964,6 +4978,7 @@ function typeOf(r) {
 const TYPE_ORDER = ['Image', 'Video', 'GIF', 'Carousel', 'Website', 'Font', 'Template', 'Link', 'Note']
 const TYPE_PLURAL = { Image: 'Images', Video: 'Videos', GIF: 'GIFs', Carousel: 'Carousels', Website: 'Websites', Font: 'Fonts', Template: 'Templates', Link: 'Links', Note: 'Notes' }
 const tdot = t => `<i class="tdot" style="background:${TYPE_DOT[t]}"></i>`
+const UPLOADS = new Map() // files on their way up, shown as cards at the top of the wall (55-upload-progress.js)
 let typePill = r => { const t = typeOf(r); return `<span class="vlabel"><i style="background:${TYPE_DOT[t]}"></i>${t}${hasMore(r) ? ' · ' + (1 + r.more.length) : ''}</span>` }
 // a video by what the site says, or by what Dailies has: anything that plays on hover (a kept video, or preview frames) is
 // a video, even when the site called it a picture (Rohit, 28 Oct: "if hover preview is available that means it's a video")
@@ -6189,7 +6204,7 @@ function render() {
   // order: newest first (as stored), oldest first, or a shuffle that stays put until you shuffle again
   if (!S.smart && !S.similar) {
     if (S.sort === 'old') S.filtered.reverse()
-    else if (S.sort === 'shuffle') S.filtered = mixed(S.filtered)
+    else if (S.sort === 'shuffle') { S.filtered = mixed(S.filtered); if (S.mine && S.mine.size) S.filtered = [...S.filtered.filter(r => S.mine.has(r.id)), ...S.filtered.filter(r => !S.mine.has(r.id))] } // (what you just saved stays on top, even shuffled)
     else if (S.sort === 'color') S.filtered.sort((a, b) => hueKey(a) - hueKey(b))
     else if (S.sort !== 'new') sortBy(S.sort)
   }
@@ -6198,6 +6213,7 @@ function render() {
     S.filtered = [...S.filtered.filter(r => !late.has(r.id)), ...S.filtered.filter(r => late.has(r.id)).sort((a, b) => late.get(a.id) - late.get(b.id))]
   }
   S.filtered = brainMerge(S.filtered)
+  if (UPLOADS.size && (S.source === 'all' || S.source === 'upload') && !S.q && !S.tag && !S.smart && !S.similar && !S.via) S.filtered = [...UPLOADS.values(), ...S.filtered] // files on their way up show first, where they'll land (55-upload-progress.js)
   if (S.cstOn) cstSync() // a save while the Constellation is open joins it
   brainSearchSoon()
   brainSoon()
@@ -6781,6 +6797,7 @@ function estimate(r) {
 }
 
 function cardFor(r) {
+  if (r.uploading) return buildCard(r) // (a file on its way up is built fresh each time, so its bar carries on from where it is and a failure shows)
   const sig = [r.updatedAt, r.image, r.note, r.title, (r.tags || []).join(), r.ai && r.ai.t, r.media, r.scrub && r.scrub.id, isNew(r), r.video, videoComing(r), r.focus, stillComing(r)].join('|')
   const hit = cache.get(r.id)
   if (hit && hit.sig === sig) return hit.el
@@ -16485,6 +16502,69 @@ drawItem = function (id) {
     setTimeout(() => delete el.dataset.in, 450)
   }
   return out
+}
+// ======== Uploads show on the wall at once, with their progress on the card (1 Dec) ========
+// Rohit asked for waiting that never feels like waiting. Dropping pictures or videos on the Library used to show only a note
+// ("Saving 6 files…") until each one landed. Now every file appears straight away as a card at the top, its own picture shown
+// from this computer, with a thin bar along the bottom filling as it goes up. When it's stored the real card takes its place
+// (and gets the saved ring). A file that fails says so on its card for a moment, then goes.
+// The browser can't say how many bytes have gone, so the bar runs on the file's size (about 1.5 MB a second), slows near the
+// end and only fills the last bit when the file really is stored: never "done" before it is.
+// (UPLOADS itself is declared in 02-helpers.js: the wall can be drawn before this file runs)
+const UP_CLEAR = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
+let upSeq = 0
+function upDims(file) {
+  if (!file.type.startsWith('image/')) return Promise.resolve(null)
+  return new Promise(ok => { const url = URL.createObjectURL(file), im = new Image(); im.onload = () => ok({ url, w: im.naturalWidth, h: im.naturalHeight }); im.onerror = () => ok({ url, w: 0, h: 0 }); im.src = url })
+}
+async function upGhost(file) {
+  const d = await upDims(file), video = file.type.startsWith('video/'), id = 'up-' + (++upSeq)
+  const g = { id, ghost: true, uploading: true, upStart: performance.now(), upSecs: Math.min(40, Math.max(1.2, file.size / 1.5e6)), source: 'upload', kind: video ? 'video' : 'image',
+    url: '', key: '', title: (file.name || '').replace(/\.[^.]+$/, '').slice(0, 140), caption: '', note: '', tags: [], image: null,
+    ghostPic: d ? d.url : UP_CLEAR, upUrl: d && d.url, imageW: d && d.w || null, imageH: d && d.h || null, savedAt: new Date().toISOString() }
+  UPLOADS.set(id, g)
+  return g
+}
+function upDone(g, ok) {
+  if (!ok) { g.failed = true; render(); setTimeout(() => upDrop(g), 3500); return }
+  upDrop(g)
+}
+function upDrop(g) { UPLOADS.delete(g.id); if (g.upUrl) setTimeout(() => URL.revokeObjectURL(g.upUrl), 2000); render() }
+// the card: the bar and a word, kept in step even when the wall is drawn again mid-upload
+const buildCardBase55 = buildCard
+buildCard = function (r) {
+  const el = buildCardBase55(r)
+  if (!r || !r.uploading) return el
+  el.classList.add('uploading')
+  if (r.failed) el.classList.add('upfail')
+  const f = el.querySelector('.frame')
+  if (f) {
+    const gone = (performance.now() - r.upStart) / 1000
+    f.insertAdjacentHTML('beforeend', `<span class="upbar" aria-hidden="true"><i style="animation-duration:${r.upSecs.toFixed(2)}s;animation-delay:-${gone.toFixed(2)}s"></i></span><span class="upword" role="status">${r.failed ? 'Couldn’t upload' : r.kind === 'video' ? 'Uploading video…' : 'Uploading…'}</span>`)
+  }
+  return el
+}
+// dropped files: each shows at once, then goes up one after another (the same order and limits as before)
+saveDropped = async function (files) {
+  const media = files.filter(f => /^(image|video)\//.test(f.type))
+  if (!media.length) { toast('Dailies saves pictures, videos and links'); return }
+  if (!S.assets) { toast('Pictures and videos can’t be stored from here'); return }
+  if (media.length === 1 && media[0].type.startsWith('image/')) { openAdd({ image: media[0] }); return }
+  const list = media.slice(0, 24), ghosts = []
+  for (const f of list) ghosts.push(await upGhost(f))
+  render()
+  scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) // (they're at the top: that's where to look)
+  let ok = 0, last = null
+  for (let i = 0; i < list.length; i++) {
+    const f = list[i], g = ghosts[i]
+    try {
+      last = f.type.startsWith('video/') ? await saveVideoFile(f) : (await saveRef({ image: f })).id
+      ok++
+      ;(S.mine ||= new Set()).add(last) // (your own save sits on top, where its card was)
+      upDone(g, true); flashCard(last)
+    } catch (e) { upDone(g, false); toast('Couldn’t save ' + (f.name || 'that file') + ': ' + (e.message || e.code)) }
+  }
+  if (ok > 1) toast(`Saved ${ok}`, last ? { label: 'View', run: () => openDetail(last) } : undefined)
 }
 </script>
 </body></html>
