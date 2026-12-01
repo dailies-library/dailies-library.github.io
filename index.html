@@ -2371,6 +2371,7 @@ body.notes-mode .top { border-bottom-color: var(--line-2); }
 .cv-bar #cv-zoom:hover { color: var(--text); }
 @media (max-width: 760px) { .cv-bar svg.ic { width: 21px; height: 21px; } .cv-bar .sep { margin: 8px 4px; } }
 @media (prefers-reduced-motion: reduce) { .cv-bar button:active svg.ic { scale: 1; } }
+.cv-bar.more-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 44px), transparent); }
 /* contact sheet: a plain label, a line to search on, text tags, square pictures with no captions until you point at one */
 .lib-head { display: flex; align-items: center; gap: 10px; font: 500 13px var(--ui); color: var(--muted); }
 .lib-count { margin-left: auto; color: var(--faint); }
@@ -6127,7 +6128,7 @@ function render() {
     else if (S.sort !== 'new') sortBy(S.sort)
   }
   if (!S.smart && !S.similar && S.arrived && S.arrived.length) { // this visit's new saves go last, in the order they came
-    const late = new Map(S.arrived.map((id, i) => [id, i]))
+    const late = new Map(S.arrived.filter(id => !(S.mine && S.mine.has(id))).map((id, i) => [id, i])) // (saves arriving from elsewhere wait at the end so nothing jumps; your own go in their place, on top)
     S.filtered = [...S.filtered.filter(r => !late.has(r.id)), ...S.filtered.filter(r => late.has(r.id)).sort((a, b) => late.get(a.id) - late.get(b.id))]
   }
   S.filtered = brainMerge(S.filtered)
@@ -6556,7 +6557,9 @@ addEventListener('focus', sizeForScreen)
 let qTimer
 $('#q').addEventListener('input', e => { clearTimeout(qTimer); qTimer = setTimeout(() => { S.q = e.target.value; S.smart = null; render(); renderSearchPanel() }, S.refs.length > 1500 && mqPhone.matches ? 260 : 120) }) // (a phone with a huge library waits for a real pause in typing)
 $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (webOn()) startWebSearch(W.scope, $('#q').value); else smartSearch($('#q').value.trim()) } if (e.key === 'Escape') { clearTimeout(qTimer); if (!webOn() && ($('#q').value || S.q || S.smart)) { $('#q').value = ''; S.q = ''; S.smart = null; render() } $('#spanel').hidden = true; $('#q').blur() } }) // (Esc: the search goes, results and all)
-$('#q').addEventListener('focus', () => { renderSearchPanel(); $('#spanel').hidden = false })
+$('#q').addEventListener('focus', () => { renderSearchPanel(); $('#spanel').hidden = !!$('#q').value.trim() })
+// the panel of ideas is for an empty box: once you type, it steps aside so the results (or "No matches") show (bug hunt, 1 Dec)
+$('#q').addEventListener('input', () => { const empty = !$('#q').value.trim(); if (empty && document.activeElement === $('#q')) renderSearchPanel(); $('#spanel').hidden = !empty || document.activeElement !== $('#q') })
 document.addEventListener('mousedown', e => { if (!$('#spanel').hidden && !e.target.closest('.searchwrap')) $('#spanel').hidden = true })
 $('#sp-colors').addEventListener('click', e => { const b = e.target.closest('[data-color]'); if (!b) return; S.color = S.color === b.dataset.color ? null : b.dataset.color; render(); renderSearchPanel() })
 $('#sp-try').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b) return; $('#q').value = b.dataset.k; S.q = b.dataset.k; S.smart = null; render(); $('#spanel').hidden = true })
@@ -7186,7 +7189,7 @@ async function moveSite(id, k) {
     const e2 = SITE_LIB.find(x => 'lib:' + x[1] === id); if (!e2) return
     const [name, url, , price, about] = e2
     const res = await saveRef({ url })
-    await patch(res.id, { title: name, caption: about, price })
+    await patch(res.id, { title: name, caption: about, price, ...(res.dup ? {} : { fav: false }) }) // (moving a site isn't starring it; one already saved keeps its star)
     r = byId(res.id) || { id: res.id, url }
   }
   if (!r) return
@@ -7412,7 +7415,7 @@ $('#rename-form').addEventListener('submit', async e => {
       if (!note) { toast('A note can’t be empty. Delete it instead.'); return }
       await patch(r.id, { note, title: note.split('\n')[0].slice(0, 140) })
     } else {
-      await patch(r.id, { title: $('#rename-title').value.trim().slice(0, 300) })
+      await patch(r.id, { title: $('#rename-title').value.trim().slice(0, 300), named: true })
     }
     closeTop()
     toast(r.kind === 'note' ? 'Note updated' : 'Renamed')
@@ -8001,9 +8004,9 @@ $('#add-form').addEventListener('submit', async e => {
     const done = await saveRef({ url, note, tags, image, extra: prev ? { ...(prev.title ? { title: prev.title.slice(0, 300) } : {}), ...(prev.author ? { author: prev.author.slice(0, 200) } : {}), ...(prev.caption ? { caption: prev.caption.slice(0, 2000) } : {}) } : null })
     lsSet('dailies:quickproj', into || '')
     if (into && done.id) { addToProject(into, [done.id]); if (projectsOn()) renderProjects() }
-    flashCard(done.id)
+    flashCard(done.id); (S.mine ||= new Set()).add(done.id); setTimeout(render) // (a save you just made shows at the top, not at the end)
     if (!done.dup && url && !pending && !(prev && prev.blob) && isTouch() && S.assets && !webPrev()) toastDone('Saved. Its picture arrives when Dailies is open on your computer.', { label: 'Add picture', run: () => pickPictureFor(done.id) })
-    else toastDone(done.dup ? 'Already in your library. Note added.' : savedWhere(done), { label: 'View', run: () => openDetail(done.id) })
+    else toastDone(done.dup ? (note ? 'Already in your library. Note added.' : 'Already in your library') : savedWhere(done), { label: 'View', run: () => openDetail(done.id) })
   } catch (err) {
     toastDone(err && err.code && /upload|unsupported|unreadable|too_large|quota/.test(err.code) ? uploadError(err) : saveFailed(err), { label: 'Try again', ms: 8000, run: () => { openAdd({ url: url || '', note, image: pic || null }); if (tags.length) $('#add-tags').value = tags.map(t => '#' + t).join(' '); if (into && !$('#add-proj').hidden) $('#add-proj').value = into } })
   }
@@ -8145,10 +8148,10 @@ $('#quick').addEventListener('submit', async e => {
     const done = await saveRef({ url: found, note, tags: tagsNow, image: qp && qp.blob, extra: qp ? { ...(qp.title ? { title: qp.title.slice(0, 300) } : {}), ...(qp.author ? { author: qp.author.slice(0, 200) } : {}), ...(qp.caption ? { caption: qp.caption.slice(0, 2000) } : {}) } : null })
     lsSet('dailies:quickproj', into || '')
     if (into && done.id) { addToProject(into, [done.id]); if (projectsOn()) renderProjects() }
-    flashCard(done.id)
+    flashCard(done.id); (S.mine ||= new Set()).add(done.id); setTimeout(render) // (a save you just made shows at the top, not at the end)
     // a phone has no extension to fetch the picture: say so, and let the picture come from Photos right now
     if (!done.dup && isTouch() && S.assets && !webPrev()) toastDone('Saved. Its picture arrives when Dailies is open on your computer.', { label: 'Add picture', run: () => pickPictureFor(done.id) })
-    else toastDone(done.dup ? 'Already in your library. Note added.' : savedWhere(done), { label: 'View', run: () => openDetail(done.id) })
+    else toastDone(done.dup ? (note ? 'Already in your library. Note added.' : 'Already in your library') : savedWhere(done), { label: 'View', run: () => openDetail(done.id) })
   } catch (err) {
     toastDone(saveFailed(err), { label: 'Try again', ms: 8000, run: () => { toggleQuick($('#add-btn').offsetParent ? $('#add-btn') : $('#fab'), true); $('#quick-url').value = found; $('#quick-note').value = note; S.quickTag = tagsNow[0] || null; if (into && !$('#quick-proj').hidden) $('#quick-proj').value = into; updateQuickPreview() } })
   }
@@ -8545,7 +8548,7 @@ async function receiveSave(d) {
     if (note && !(dup.note || '').includes(note)) p.note = [dup.note, note].filter(Boolean).join('\n\n')
     if (!dup.image && image && S.assets) Object.assign(p, await uploadImage(image, { thumb: true }), { preview: 'done' })
     await patch(dup.id, p)
-    toast('Already in Dailies. Note added.')
+    toast(note ? 'Already in Dailies. Note added.' : 'Already in Dailies')
     return { state: 'duplicate', ref: dup.id }
   }
   const now = new Date().toISOString()
@@ -10268,7 +10271,10 @@ function sugFetch(q) {
     if (!sugReach(via)) continue
     const key = sugKey(k, q)
     if (SUG.cache.has(key)) continue // already found, or on its way
-    SUG.cache.set(key, { pending: true })
+    const c = { pending: true }
+    SUG.cache.set(key, c)
+    // a place that doesn't answer within 9 s says so, instead of grey boxes that never fill (bug hunt, 1 Dec); asked again on a later search
+    c.waitT = setTimeout(() => { if (SUG.cache.get(key) === c && c.pending) { SUG.cache.set(key, { failed: true, results: [] }); sugSection(k, q); setTimeout(() => { if (SUG.cache.get(key)?.failed) SUG.cache.delete(key) }, 30000) } }, 9000)
     const ask = via === 'open' ? openSearch(k, q).then(results => ({ results }), () => null) : webCall(k, q, k === 'pinterest' ? null : 0)
     ask.then(r => {
       const results = !r ? [] : via === 'open' ? (r.results || []).slice(0, 12) : (r.results || []).slice(0, 10).map(x => { const blob = new Blob([b64bytes(x.thumb)], { type: 'image/jpeg' }), y = { ...x, blob, src: URL.createObjectURL(blob) }; delete y.thumb; return y })
@@ -10534,17 +10540,17 @@ function deleteSite(r) {
   DELETING.add(r.id) // (until the delete has finished, however long that takes)
   dropCard(`.site.sc[data-id="${CSS.escape(r.id)}"]`)
   const k = libKey(r.url || ''), lib = !!k && LIB_BY.has(k) && !archivedSet().has(k)
-  if (lib) { sitePending(k, 'hide'); quietly(setSetting({ siteArchived: [...new Set([...((S.settings && S.settings.siteArchived) || []), k])] })) } // (seen at once; saved in the background)
-  const unRemove = () => { if (lib) sitePending(k, 'show'); if (lib) quietly(setSetting({ siteArchived: ((S.settings && S.settings.siteArchived) || []).filter(x => x !== k) })) }
+  if (lib) { sitePending(k, 'hide'); quietly(setSetting({ siteArchived: [...archivedSet()] })) } // (seen at once; saved in the background)
+  const unRemove = () => { if (lib) sitePending(k, 'show'); if (lib) quietly(setSetting({ siteArchived: [...archivedSet()] })) }
   deleteRef(r, { onUndo: () => { DELETING.delete(r.id); unRemove() }, onFail: () => { DELETING.delete(r.id); unRemove(); redrawSites() }, batch: (restore, inProj, purge) => { setTimeout(() => DELETING.delete(r.id), 1500); siteBatch(restore, inProj, purge) } })
 }
 // a ready-made site: off your list at once; it waits under Removed, where Put back returns it
 function hideSite(url) {
   const k = libKey(url); if (!k || !S.canWrite || archivedSet().has(k)) return // (already going: a second click counts once)
   sitePending(k, 'hide')
-  quietly(setSetting({ siteArchived: [...new Set([...((S.settings && S.settings.siteArchived) || []), k])] }))
+  quietly(setSetting({ siteArchived: [...archivedSet()] }))
   redrawSites()
-  siteBatch(() => { sitePending(k, 'show'); quietly(setSetting({ siteArchived: ((S.settings && S.settings.siteArchived) || []).filter(x => x !== k) })) })
+  siteBatch(() => { sitePending(k, 'show'); quietly(setSetting({ siteArchived: [...archivedSet()] })) })
 }
 // archived websites (any site: yours or from the ready-made list), by address; they stay out of All, Favourites and the categories
 const ARCHIVE_IC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M5.5 7l1 12a2 2 0 0 0 2 1.8h7a2 2 0 0 0 2-1.8l1-12M9 7V4.8a.8.8 0 0 1 .8-.8h4.4a.8.8 0 0 1 .8.8V7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
@@ -10558,8 +10564,7 @@ const isArch = r => archivedSet().has(libKey(r.url || ''))
 async function archiveSite(url, name, on = true) {
   const k = libKey(url); if (!k) return
   sitePending(k, on ? 'hide' : 'show')
-  const cur = (S.settings && S.settings.siteArchived) || []
-  const next = on ? [...new Set([...cur, k])] : cur.filter(x => x !== k)
+  const next = [...archivedSet()] // (built from what's on its way too: quick changes in a row never undo each other)
   await setSetting({ siteArchived: next })
   redrawSites()
   toast(on ? `Deleted ${name}` : `${name} is back`, on ? { label: 'Undo', run: () => archiveSite(url, name, false) } : undefined)
@@ -10587,7 +10592,7 @@ const STAR_IC = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2l2.
 // a site you saved is a favourite unless you unstarred it; a library site is a favourite once starred (starring saves it)
 const isFav = r => !r.lib && r.fav !== false
 // the name on a card: a library site's own name, else the cleaned-up page title
-const nameOf = r => r.lib ? r.title : (libOf(r) ? libOf(r)[0] : siteName(r))
+const nameOf = r => r.lib ? r.title : r.named && r.title ? r.title : (libOf(r) ? libOf(r)[0] : siteName(r)) // (a name you gave it wins over the ready-made one)
 // ---- Discover: a ready-made library of sources for a creative team, to add to your own Websites in one tap
 // [name, address, categories, price, what it is]. price: free · freemium (a free plan, more if you pay) · paid
 const SITE_LIB = [
@@ -10839,6 +10844,7 @@ async function createCanvas(name) {
   openCanvas(id)
 }
 function openCanvas(id) {
+  if (CV.editing) { try { finishEdit() } catch {} } // (an empty new text box goes away, a typed one is kept, before the board changes)
   if (CV.unsub) CV.unsub()
   for (const el of CV.els.values()) el.remove()
   CV.els.clear(); CV.items.clear(); CV.sel = null; CV.undo = []; CV.redo = []; CV.editing = null
@@ -11305,7 +11311,7 @@ async function addImageAt(blob, p) {
   try {
     toast('Adding image…')
     const img = await uploadImage(blob)
-    const w = Math.min(420, img.imageW || 360), h = Math.round(w * ((img.imageH || 3) / (img.imageW || 4)))
+    const w = Math.max(160, Math.min(420, img.imageW || 360)), h = Math.round(w * ((img.imageH || 3) / (img.imageW || 4))) // (never smaller than 160: a 4 px picture was invisible)
     await addItem({ type: 'image', image: img.image, x: Math.round(p.x - w / 2), y: Math.round(p.y - h / 2), w, h })
     return w
   } catch (e) { toast(uploadError(e)); return 0 }
@@ -11611,6 +11617,7 @@ vp.addEventListener('pointerdown', e => {
   const hit = e.target.closest('.cv-item, .cv-strokes path, .cv-links [data-id]')
   const id = hit && hit.dataset.id
   const tool = CV.space ? 'hand' : CV.tool
+  if (e.pointerType === 'touch' && !id && tool === 'select' && S.canWrite) { select(null); return startPan(e) } // (on a phone one finger on empty board moves it, as people expect, and a tap there clears the selection)
   if (e.button === 1 || tool === 'hand' || !S.canWrite) return startPan(e)
   if (tool === 'connect') { const ci = id && CV.items.get(id); if (ci && ci.type !== 'stroke' && ci.type !== 'arrow') { select(id); return startConnect(id) } return startPan(e) }
   if (tool === 'pen') {
@@ -13865,9 +13872,9 @@ async function copyImage(src) {
     toast(S.downloads ? 'This browser wouldn’t copy the picture here. Use Download instead.' : 'This browser wouldn’t copy the picture here.')
   }
 }
-async function saveFile(filename, data) {
-  try { await S.downloads.save({ filename, data }) }
-  catch (e) { if (e && e.code !== 'declined') toast('Couldn’t download: ' + (e.message || e.code)) }
+async function saveFile(filename, data) { // true once it's saved (false: declined or failed)
+  try { await S.downloads.save({ filename, data }); return true }
+  catch (e) { if (e && e.code !== 'declined') toast('Couldn’t download: ' + (e.message || e.code)); return false }
 }
 // Adobe Swatch Exchange: a tiny binary list of named RGB colours
 function aseFile(hexes, group) {
@@ -14338,8 +14345,8 @@ async function exportCanvas(fmt) {
   const file = `${slug(name) || 'board'}-board`
   const blob = await new Promise(res => cv.toBlob(res, fmt === 'pdf' ? 'image/jpeg' : 'image/png', .9))
   if (!blob) { toast('This board is too big to make into one picture. Export a smaller part, or zoom the board in and try again.'); return }
-  if (fmt === 'pdf') saveFile(file + '.pdf', await pdfFromJpeg(blob, cv.width, cv.height))
-  else saveFile(file + '.png', blob)
+  const ok = fmt === 'pdf' ? await saveFile(file + '.pdf', await pdfFromJpeg(blob, cv.width, cv.height)) : await saveFile(file + '.png', blob)
+  if (ok) toast(`Saved ${file}.${fmt === 'pdf' ? 'pdf' : 'png'}`) // (the "Making a picture…" note gives way once it's saved)
 }
 // a one-page PDF around a JPEG (pages are 1pt per 2px)
 async function pdfFromJpeg(jpg, w, h) {
@@ -15455,16 +15462,30 @@ $('#canvas-view').addEventListener('change', e => {
 // ======== board tools (30 Nov): a visible "+" for everything that used to hide behind a double-click,
 // Tidy up (the whole board or the picked cards, as one undo step) and Align / Spread for several picked cards ========
 
-// ---- the "+" menu on the toolbar: things land in the middle of what you're looking at, each new one a little lower-right
-// than the last so a few quick adds don't pile up exactly on top of each other
-const PLUS = { last: null, n: 0 }
-function plusSpot() {
-  const r = vp.getBoundingClientRect(), p = toWorld(r.left + r.width / 2, r.top + r.height / 2 - 40)
-  const now = Date.now(), l = PLUS.last
-  PLUS.n = l && now - l.t < 8000 && Math.hypot(l.x - p.x, l.y - p.y) < 4 ? PLUS.n + 1 : 0
-  PLUS.last = { x: p.x, y: p.y, t: now }
-  const k = (PLUS.n % 8) * 28 / (CV.view.z || 1)
-  return { x: p.x + k, y: p.y + k }
+// ---- the "+" menu on the toolbar: things land in free space near the middle of what you're looking at, never on top of
+// cards already there (bug hunt, 1 Dec: a storyboard or template used to cover the references in view)
+// sizes of what each kind adds, and how far its middle sits from the spot it's given (w, h, dy)
+const PLUS_SIZE = { text: [420, 90, 0, -190], todo: [260, 150, 30], column: [260, 260, 40], shot: [300, 330, 30], storyboard: [960, 840, 200], board: [200, 120, 0], section: [640, 420, 0], palette: [380, 132, 0], upload: [900, 380, 0, -230], moodboard: [1320, 700, -40], frames: [2000, 520, 10], brief: [1020, 1400, 275] }
+function freeSpot(w, h) {
+  const r = vp.getBoundingClientRect(), c = toWorld(r.left + r.width / 2, r.top + r.height / 2 - 40)
+  const G = geomAll(), boxes = []
+  for (const [id, it] of CV.items) { if (it.type === 'stroke' || it.type === 'arrow' || (it.col && CV.items.get(it.col))) continue; const g = G.get(id); if (g) boxes.push(g) }
+  const gap = 40
+  const hit = (x, y) => boxes.some(b => x - w / 2 - gap < b.x + b.w && x + w / 2 + gap > b.x && y - h / 2 - gap < b.y + b.h && y + h / 2 + gap > b.y)
+  if (!hit(c.x, c.y)) return c
+  const step = Math.max(80, Math.min(w, h) / 2)
+  let best = null
+  for (let ring = 1; ring < 50 && !best; ring++) {
+    for (let i = -ring; i <= ring && !best; i++) for (const [dx, dy] of [[i, -ring], [i, ring], [-ring, i], [ring, i]]) { const x = c.x + dx * step, y = c.y + dy * step; if (!hit(x, y)) { best = { x, y }; break } }
+  }
+  return best || c
+}
+function plusSpot(kind = 'text') {
+  let [w, h, dy, dx = 0] = PLUS_SIZE[kind] || PLUS_SIZE.text
+  if (kind === 'brief' || kind === 'storyboard') { const rowH = 300 * ((typeof SHOT_AR !== 'undefined' && SHOT_AR[lastShotAr]) || .5625) + 190, extra = (rowH - 359) * 2; h += Math.max(0, extra); dy += Math.max(0, extra) / 2 } // (tall shot shapes take more room)
+  const c = freeSpot(w, h)
+  if (typeof showSpot === 'function') showSpot({ x: c.x - w / 2, y: c.y - h / 2, w, h }) // (brought into view if the free spot is off screen)
+  return { x: c.x + dx, y: c.y - dy } // (dx: things that grow to the right start left of the middle of their room)
 }
 const PLUS_ITEMS = [
   ['text', 'Text', 'Write anywhere'],
@@ -15502,20 +15523,20 @@ $('#cv-plus').addEventListener('click', e => {
 })
 $('#cv-plusmenu').addEventListener('click', e => {
   const tpl = e.target.closest('[data-tpl]')?.dataset.tpl
-  if (tpl) { closePlus(); addTemplate(tpl, plusSpot()); return }
+  if (tpl) { closePlus(); addTemplate(tpl, plusSpot(tpl)); return }
   const k = e.target.closest('[data-plus]')?.dataset.plus; if (!k) return
   closePlus()
   if (!S.canWrite || !CV.id) return
   if (k === 'library') { setLib(true); if (LIB.open) $('#cv-lib-q').focus(); return }
   if (k === 'upload') { $('#cv-plus-file').click(); return }
   if (k === 'tidy') { tidyUp(null); return }
-  const p = plusSpot()
+  const p = plusSpot(k)
   ;({ text: addText, column: addColumnAt, todo: addTodoAt, board: addBoardAt, shot: addShotAt, storyboard: addStoryboardAt, section: addSectionAt, palette: addPaletteAt })[k](p)
 })
 $('#cv-plus-file').addEventListener('change', async e => {
   const files = [...(e.target.files || [])].filter(f => /^image\//.test(f.type)).slice(0, 12); e.target.value = ''
   if (!files.length) return
-  const p = plusSpot(), k = CV.undo.length
+  const p = plusSpot('upload'), k = CV.undo.length
   let x = p.x
   for (const f of files) { const w = await addImageAt(f, { x, y: p.y }); if (!w) break; x += w + 24 } // side by side, left to right
   const merged = CV.undo.splice(k).flat(); if (merged.length) CV.undo.push(merged) // one Undo takes them all back
@@ -15604,7 +15625,7 @@ function glide(ops, from) {
   mine.raf = requestAnimationFrame(step)
 }
 for (const [name, base] of [['undoCv', undoCv], ['redoCv', redoCv], ['persistLayout', persistLayout]]) {
-  const wrapped = function (...a) { finishGlide(); return base.apply(this, a) }
+  const wrapped = function (...a) { if (name !== 'persistLayout' && CV.drag) return; finishGlide(); return base.apply(this, a) } // (Undo while you're still holding a card does nothing: the drag isn't a step yet)
   if (name === 'undoCv') undoCv = wrapped; else if (name === 'redoCv') redoCv = wrapped; else persistLayout = wrapped
 }
 
@@ -15718,7 +15739,27 @@ placeSel = function () {
 vp.addEventListener('pointerdown', finishGlide, true)
 // changing page closes these menus too, like every other floating menu
 const closeTransientBase = closeTransient
-closeTransient = function (...a) { closePlus(); closeArr(); finishGlide(); return closeTransientBase.apply(this, a) }
+closeTransient = function (...a) { closePlus(); closeArr(); finishGlide(); endDragNow(); return closeTransientBase.apply(this, a) }
+// a drag that never got its pointer-up (you switched page or tab mid-drag) ends as if you'd let go there
+function endDragNow() {
+  const d = CV.drag
+  if (d && (d.kind === 'connect' || d.kind === 'textbox')) { // (these need a real spot to finish: cancelled instead)
+    try { d.line && d.line.remove(); d.box && d.box.remove() } catch {}
+    vp.querySelectorAll('.cv-item.target').forEach(x => x.classList.remove('target'))
+    CV.drag = null; vp.classList.remove('panning', 'moving')
+    if (d.kind === 'connect' && CV.tool === 'connect') setTool('select')
+  } else if (d && d.kind !== 'pinch') { try { endPointer({ pointerId: -1 }) } catch { CV.drag = null; vp.classList.remove('panning', 'moving') } }
+  if (CV.pointers) CV.pointers.clear() // (a finger whose lift never arrived isn't counted as still down)
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) endDragNow() })
+// on a phone the toolbar scrolls sideways: its far edge fades while there's more to the right, so Undo, colours and zoom
+// aren't a secret (bug hunt, 1 Dec)
+function barFade() { const b = $('#cv-bar'); if (b) b.classList.toggle('more-r', b.scrollWidth - b.clientWidth - b.scrollLeft > 4) }
+$('#cv-bar').addEventListener('scroll', barFade, { passive: true })
+addEventListener('resize', barFade)
+new ResizeObserver(barFade).observe($('#cv-bar'))
+const setToolBase = setTool
+setTool = function (...a) { const out = setToolBase.apply(this, a); requestAnimationFrame(barFade); return out } // (swatches come and go with the tool: the fade follows)
 // ======== board tools part 2 (30 Nov): sections, templates and the board's colour palette ========
 
 // ---- sections: a named area behind cards. Drag it by its name and everything inside comes along (one undo step); drag its
@@ -15955,7 +15996,7 @@ function cstWhy(a, b) {
 const cstWhys = n => n.nb.slice(0, 8).map(j => CST.nodes[j]).filter(Boolean).map(q => { const t = cstWhy(n.r, q.r); return t.length > 22 ? t.slice(0, 21) + '…' : t })
 // deleted or changed references: the tray follows the map whenever the map takes in the library again
 const cstSyncBase2 = cstSync
-cstSync = function (...a) { const out = cstSyncBase2.apply(this, a); if (CST.on && CST.pins && CST.pins.length) cstTray(); return out }
+cstSync = function (...a) { const out = cstSyncBase2.apply(this, a); if (CST.on && CST.pins && CST.pins.length) cstTray(); if (CST.on && !CST.match) $('#cst-n').textContent = cstCountText(cstRefs()); return out } // (the count follows a delete or a save at once)
 // ======== Constellation, part 3 (1 Dec): a strip of what matches, and colour mode ========
 
 // ---- colour mode: a row of colour dots beside the chips; one lights up the references whose main colours are that colour
