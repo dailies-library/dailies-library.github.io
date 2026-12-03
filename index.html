@@ -2986,6 +2986,13 @@ html:not(.painted) #grid .col > .card:nth-child(8) { animation-delay: 280ms; } h
 /* Pinterest pins read but not yet stored: the same quiet sheen, so they read as "on their way" */
 .card.ghost:not(.uploading) .frame::after { content: ''; position: absolute; inset: 0; height: auto; padding: 0; border-radius: 0; box-shadow: none; display: block; pointer-events: none; background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, .08) 50%, transparent 70%); background-size: 250% 100%; animation: sk 1.6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .upbar i { animation: none; transform: scaleX(.5); opacity: .7; } .card.uploading .frame::after, .card.ghost .frame::after { animation: none !important; } }
+
+/* ======== pass 3 (3 Dec): the big view grows out of its card; a deleted card fades where it was ======== */
+.flyer { position: fixed; z-index: 60; object-fit: cover; pointer-events: none; transform-origin: center; will-change: transform; }
+#detail.fromcard > .lightbox { transition: opacity .22s ease; }
+#detail.fromcard[hidden] > .lightbox { transform: none; }
+@starting-style { #detail.fromcard:not([hidden]) > .lightbox { transform: none; opacity: 0; } }
+.card.leaving { position: fixed; z-index: 5; margin: 0; pointer-events: none; transform-origin: center; }
 /* ---- the ElevenLabs-like finish, both themes */
 body { letter-spacing: -.005em; }
 .st-head b, .imp-body h2, #import h2, .dlg h2 { font-weight: 300 !important; letter-spacing: -.025em; }
@@ -16591,6 +16598,111 @@ saveDropped = async function (files) {
     } catch (e) { upDone(g, false); toast('Couldn’t save ' + (f.name || 'that file') + ': ' + (e.message || e.code)) }
   }
   if (ok > 1) toast(`Saved ${ok}`, last ? { label: 'View', run: () => openDetail(last) } : undefined)
+}
+// ======== Smoother, pass 3 (3 Dec) ========
+// The big view grows out of the card you clicked and shrinks back into it when closed; a deleted card fades away while the
+// others close the gap (the glide itself is layout()'s); a card that comes back (Undo) or arrives fades in where it lands.
+const RM56 = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+const EASE56 = 'cubic-bezier(.23, 1, .32, 1)'
+const cardFrame56 = id => id && document.querySelector(`#grid .card[data-id="${CSS.escape(String(id))}"] .frame`)
+const onScreen56 = b => b && b.width > 30 && b.bottom > 0 && b.top < innerHeight && b.right > 0 && b.left < innerWidth
+const stagePic56 = () => $('#d-stage').querySelector('img.dpic, video, img')
+// a copy of the picture that travels between the card and the big view, above everything, so nothing clips it
+function flyer56(src, from, to, ms, radius) {
+  const f = document.createElement('img')
+  f.className = 'flyer'
+  f.src = src
+  Object.assign(f.style, { left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: to.height + 'px' })
+  document.body.append(f)
+  const s = from.width / to.width, sy = from.height / to.height
+  const dx = from.left + from.width / 2 - (to.left + to.width / 2), dy = from.top + from.height / 2 - (to.top + to.height / 2)
+  const a = f.animate([
+    { transform: `translate(${dx}px, ${dy}px) scale(${s}, ${sy})`, borderRadius: `${radius[0] / s}px / ${radius[0] / sy}px` },
+    { transform: 'none', borderRadius: radius[1] + 'px' }
+  ], { duration: ms, easing: EASE56, fill: 'forwards' })
+  return { f, a }
+}
+const openDetailBase56 = openDetail
+openDetail = function (id, list) {
+  const ov = $('#detail'), wasOpen = !ov.hidden
+  const frame = !wasOpen && !RM56() && cardFrame56(id)
+  const from = frame && frame.getBoundingClientRect()
+  const img = frame && frame.querySelector('img:not(.hov)')
+  const out = openDetailBase56.apply(this, arguments)
+  if (wasOpen) return out // (← and → inside the big view just swap the picture)
+  ov.classList.remove('fromcard')
+  if (!onScreen56(from) || !img || !img.currentSrc) return out
+  ov.classList.add('fromcard') // the panel only fades: the picture does the moving
+  const t = stagePic56()
+  let to = t && t.getBoundingClientRect()
+  if (t && t.tagName === 'VIDEO' && !(t.videoWidth > 0)) { // (a video has no size until it loads: aim for the card's shape, fitted in the stage)
+    const st = $('#d-stage').getBoundingClientRect(), k = Math.min(st.width / from.width, st.height / from.height)
+    to = { width: from.width * k, height: from.height * k, left: st.left + (st.width - from.width * k) / 2, top: st.top + (st.height - from.height * k) / 2 }
+  }
+  if (!to || to.width < 40 || to.height < 40) return out
+  t.style.opacity = '0'
+  frame.style.visibility = 'hidden'
+  const { f, a } = flyer56(img.currentSrc, from, to, 380, [parseFloat(getComputedStyle(frame).borderRadius) || 10, 0])
+  const land = () => {
+    t.style.opacity = ''
+    frame.style.visibility = ''
+    f.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: 'forwards' }).onfinish = () => f.remove()
+  }
+  a.onfinish = land
+  a.oncancel = land
+  return out
+}
+const closeTopBase56 = closeTop
+closeTop = function (...args) {
+  const top = stack[stack.length - 1]
+  let fly = null
+  if (top && top.el.id === 'detail' && S.detail && !RM56()) {
+    const frame = cardFrame56(S.detail), t = stagePic56()
+    const card = frame && frame.getBoundingClientRect(), at = t && t.getBoundingClientRect()
+    const src = t && t.tagName === 'IMG' ? t.currentSrc : frame && frame.querySelector('img:not(.hov)')?.currentSrc
+    if (onScreen56(card) && at && at.width > 40 && src) fly = { frame, t, card, at, src }
+  }
+  const out = closeTopBase56.apply(this, args)
+  if (fly) {
+    $('#detail').classList.add('fromcard')
+    fly.t.style.opacity = '0'
+    fly.frame.style.visibility = 'hidden'
+    // (the flyer sits at the card and starts from the big picture: the reverse of opening)
+    const { f, a } = flyer56(fly.src, fly.at, fly.card, 300, [0, parseFloat(getComputedStyle(fly.frame).borderRadius) || 10])
+    const land = () => { fly.frame.style.visibility = ''; fly.t.style.opacity = ''; f.remove() }
+    a.onfinish = land
+    a.oncancel = land
+  }
+  return out
+}
+
+// the Library: a card that leaves fades and shrinks where it was; one that arrives among the others fades in where it lands.
+// Only when the same set of cards re-flows (a delete, an Undo, a save), not a new search or filter (those have their own wave).
+const layoutBase56 = layout
+layout = function (...args) {
+  const grid = $('#grid')
+  if (!grid || RM56() || !motionPainted) return layoutBase56.apply(this, args)
+  const sig0 = S.lastFsig, before = new Map()
+  for (const el of grid.querySelectorAll('.card')) {
+    const b = el.getBoundingClientRect()
+    if (b.bottom > 0 && b.top < innerHeight) before.set(el, b)
+  }
+  const out = layoutBase56.apply(this, args)
+  if (sig0 == null || S.lastFsig !== sig0 || !before.size) return out
+  const gone = [...before].filter(([el]) => !el.isConnected)
+  const came = [...grid.querySelectorAll('.card')].filter(el => !before.has(el) && !el.classList.contains('enter'))
+    .map(el => [el, el.getBoundingClientRect()]).filter(([, b]) => b.bottom > 0 && b.top < innerHeight)
+  if (gone.length + came.length > 8) return out // (lots at once: a bigger change, nothing to follow)
+  for (const [el, b] of gone) {
+    const g = el.cloneNode(true)
+    g.classList.add('leaving')
+    g.removeAttribute('data-id')
+    Object.assign(g.style, { left: b.left + 'px', top: b.top + 'px', width: b.width + 'px', height: b.height + 'px' })
+    document.body.append(g)
+    g.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: .9 }], { duration: 220, easing: EASE56, fill: 'forwards' }).onfinish = () => g.remove()
+  }
+  for (const [el] of came) el.animate([{ opacity: 0, scale: .94 }, { opacity: 1, scale: 1 }], { duration: 340, delay: gone.length ? 120 : 0, easing: EASE56, fill: 'backwards' })
+  return out
 }
 </script>
 </body></html>
